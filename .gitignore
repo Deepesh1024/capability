@@ -1,0 +1,4 @@
+results/
+.testdeps/
+__pycache__/
+*.pyc
