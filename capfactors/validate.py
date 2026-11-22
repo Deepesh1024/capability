@@ -126,9 +126,18 @@ def _pairs_from_sample(s):
     return a[keep], b[keep]
 
 
-def evaluate_against_target(D_pred: np.ndarray, target: np.ndarray, usage: np.ndarray | None,
+def usage_matrix(usage: np.ndarray) -> np.ndarray:
+    """Pair-level usage control: usage_i + usage_j."""
+    return usage[:, None] + usage[None, :]
+
+
+def evaluate_against_target(D_pred: np.ndarray, target: np.ndarray, controls: dict[str, np.ndarray] | None,
                             units=None, n_boot=2000, seed=0) -> dict:
-    """Spearman (and partial Spearman given usage_i + usage_j) between a predictor and the target."""
+    """Spearman between a predictor and the target, and partial Spearman given all control matrices.
+
+    controls: {name: [E, E] matrix}, e.g. {"usage_wikitext": usage_matrix(u)}. Each control's own
+    Spearman with the target is reported; the partial removes all controls together.
+    """
     E = target.shape[0]
     units = np.arange(E) if units is None else np.asarray(units)
     i, j = _pairs(E, units)
@@ -140,14 +149,16 @@ def evaluate_against_target(D_pred: np.ndarray, target: np.ndarray, usage: np.nd
         return spearmanr(D_pred[p], target[p])[0] if len(p[0]) > 3 else np.nan
 
     out["spearman_ci"] = expert_bootstrap(boot_rho, units, n_boot, seed)
-    if usage is not None:
-        U = usage[:, None] + usage[None, :]
-        out["usage_alone"] = float(spearmanr(U[i, j], y)[0])
-        out["partial_given_usage"] = partial_spearman(x, y, U[i, j])
+    if controls:
+        names = list(controls)
+        out["controls"] = names
+        out["control_alone"] = {n: float(spearmanr(controls[n][i, j], y)[0]) for n in names}
+        Z = lambda p: np.column_stack([controls[n][p] for n in names])  # noqa: E731
+        out["partial_given_controls"] = partial_spearman(x, y, Z((i, j)))
 
         def boot_partial(s):
             p = _pairs_from_sample(s)
-            return partial_spearman(D_pred[p], target[p], U[p]) if len(p[0]) > 5 else np.nan
+            return partial_spearman(D_pred[p], target[p], Z(p)) if len(p[0]) > 5 else np.nan
 
         out["partial_ci"] = expert_bootstrap(boot_partial, units, n_boot, seed)
     return out
@@ -170,3 +181,15 @@ def load_oracle_matrix(experiments_dir: Path, layer_name: str) -> np.ndarray:
     if not np.allclose(M, M.T, atol=1e-12):
         raise ValueError(f"Oracle matrix is not symmetric ({path})")
     return M
+
+
+def load_wikitext_usage(experiments_dir: Path, layer_name: str, seq_len: int = 512) -> np.ndarray:
+    """Per-expert routing frequency on the WikiText-2 calibration text the Oracle KL was measured on.
+
+    Read from Experiments-V3 results/exp1/output.json (expert_specialization[<layer>_S<seq_len>]).
+    This is the usage control that matches the Oracle target's text; probe usage does not.
+    """
+    import json
+    path = Path(experiments_dir) / "results" / "exp1" / "output.json"
+    spec = json.loads(path.read_text())["expert_specialization"][f"{layer_name}_S{seq_len}"]
+    return np.array([spec[f"E{e}"]["routing_frequency"] for e in range(len(spec))], dtype=float)

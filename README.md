@@ -32,6 +32,29 @@ Every factor is computed on **two halves of the probe set** so its
 reliability (split-half agreement of pairwise distances) is reported next to
 its predictive value. All factors are tested **after controlling for usage**.
 
+**Which usage?** The control must be measured on the same text as the target.
+The Oracle merge KL was measured on WikiText-2, so `run_validate.py` controls for
+WikiText routing frequency (Experiments-V3 exp1) by default
+(`--usage-source wikitext`). Probe usage (MMLU/ARC) is nearly unrelated to it
+(Spearman −0.29 to +0.12 across layers) and is a much weaker control.
+
+## Per-category merge damage (the direct capability test)
+
+Merge damage on WikiText is mostly explained by usage (Spearman 0.55–0.85), so
+it is a weak target for *capability*. `run_merge_damage.py` merges a uniform
+random sample of expert pairs, one at a time, with the same operator as the
+Oracle (both slots ← ½(Wᵢ + Wⱼ), one layer, router unchanged), and records
+the KL damage **on each probe category**. `run_validate_merge.py` then asks:
+
+- **Which categories does a merge hurt?** (primary) For each pair, does the
+  per-axis predictor (e.g. per-axis direction distance) rank the 10 axes the
+  same way as the pair's damage shares? Axes are z-scored across pairs (so an
+  axis that is always hurt more cannot drive it) and per-axis usage is
+  removed first. Permutation p-values, Holm-corrected.
+- **How much does it hurt?** (secondary) Pair-level factor vs total probe
+  damage, with probe usage as control (matching text this time).
+- **Cross-check:** total probe damage vs the WikiText Oracle KL on the same pairs.
+
 Dense models: the MLP's intermediate neurons are split into `--dense-groups`
 contiguous groups, each treated as one unit (fixed, arbitrary grouping). There
 is no Oracle merge matrix for dense models yet, so `run_validate.py` currently
@@ -44,10 +67,14 @@ capfactors/adapters.py   units, routing, ablation hooks (fused OLMoE, ModuleList
 capfactors/probes.py     10-axis probe set (MMLU subjects + ARC-Challenge), seeded, with manifest
 capfactors/factors.py    profile extraction (one pass) and per-axis ablation damage
 capfactors/validate.py   distances, Spearman / partial Spearman, expert bootstrap, split-half reliability
+capfactors/merge.py      Oracle-matched pair merge (exact restore) and per-axis merge damage
+capfactors/axis_analysis.py  "which categories" profile test and total-damage test
 scripts/run_profiles.py  GPU: profiles for chosen layers
 scripts/run_ablation.py  GPU: ablation damage for one layer
+scripts/run_merge_damage.py  GPU: per-axis merge damage for random pairs in one layer
 scripts/run_validate.py  laptop: tests factors against Experiments-V3 Oracle KL
-tests/                   15 tests on tiny random OLMoE / Llama models (CPU, no downloads)
+scripts/run_validate_merge.py  laptop: analyses per-axis merge damage
+tests/                   20 tests on tiny random OLMoE / Llama models (CPU, no downloads)
 ```
 
 ## Run order (GPU server, e.g. the L40S)
@@ -61,10 +88,19 @@ python scripts/run_ablation.py --model allenai/OLMoE-1B-7B-0924 --layer 8 --n-pe
 python scripts/run_ablation.py --model allenai/OLMoE-1B-7B-0924 --layer 8 --n-per-axis 32 --probe-seed 2   # reliability
 ```
 
+Per-category merge damage (≈ 200 pairs per layer, probe seed 3; cost (1 + 200) forwards per batch):
+
+```bash
+python scripts/run_merge_damage.py --model allenai/OLMoE-1B-7B-0924 --layer 15 --n-pairs 200
+python scripts/run_merge_damage.py --model allenai/OLMoE-1B-7B-0924 --layer 8 --n-pairs 200
+```
+
 Then, anywhere (copy the `results/` folders back if needed):
 
 ```bash
 python scripts/run_validate.py --profiles results/<run>/profiles_L8.npz --ablation results/<run>/ablation_L8.npz --oracle-layer middle
+python scripts/run_validate_merge.py --merge results/<run>/merge_L15.npz --profiles results/<run>/profiles_L15.npz --oracle-layer last
+python scripts/run_validate_merge.py --merge results/<run>/merge_L8.npz --profiles results/<run>/profiles_L8.npz --ablation results/<run>/ablation_L8.npz --oracle-layer middle
 ```
 
 Layer mapping used by the Oracle matrices: first = 0, middle = 8, last = 15.

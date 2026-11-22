@@ -17,9 +17,11 @@ sys.path.insert(0, str(ROOT))
 from capfactors.adapters import capture_mlp_inputs, decoder_layers, make_adapters  # noqa: E402
 from capfactors.factors import ablation_damage, extract_profiles  # noqa: E402
 from capfactors.probes import synthetic_batches  # noqa: E402
+from capfactors.axis_analysis import axis_predictors, profile_score  # noqa: E402
+from capfactors.merge import merge_damage, merge_pair, sample_pairs  # noqa: E402
 from capfactors.validate import (  # noqa: E402
-    evaluate_against_target, factor_distances, half, load_oracle_matrix, partial_spearman,
-    pool_halves, split_half_reliability,
+    evaluate_against_target, factor_distances, half, load_oracle_matrix, load_wikitext_usage,
+    partial_spearman, pool_halves, split_half_reliability, usage_matrix,
 )
 
 N_AXES, VOCAB = 4, 128
@@ -188,11 +190,27 @@ def test_evaluate_recovers_perfect_predictor():
     F_ = rng.normal(size=(16, 3))
     D = np.sqrt(((F_[:, None] - F_[None]) ** 2).sum(-1))
     usage = rng.uniform(size=16)
-    r = evaluate_against_target(D, D, usage, n_boot=200)
+    r = evaluate_against_target(D, D, {"u": usage_matrix(usage), "u2": usage_matrix(rng.uniform(size=16))},
+                                n_boot=200)
     assert r["spearman"] == pytest.approx(1.0)
-    assert r["partial_given_usage"] > 0.95
+    assert r["partial_given_controls"] > 0.95 and set(r["control_alone"]) == {"u", "u2"}
     assert r["spearman_ci"][0] > 0.9
     assert split_half_reliability(D, D) == pytest.approx(1.0)
+
+
+def _fake_experiments_dir(tmp_path, T):
+    """Minimal Experiments-V3 layout: an 8x8 Oracle matrix and exp1 WikiText usage."""
+    import json
+    import pandas as pd
+    exp = tmp_path / "exp"
+    (exp / "results" / "exp3b").mkdir(parents=True)
+    (exp / "results" / "exp1").mkdir(parents=True)
+    pd.DataFrame(T, columns=[f"E{i}" for i in range(8)]).to_csv(
+        exp / "results" / "exp3b" / "oracle_distance_matrix_middle.csv", index=False)
+    rng = np.random.default_rng(3)
+    spec = {f"E{e}": {"routing_frequency": float(rng.uniform())} for e in range(8)}
+    (exp / "results" / "exp1" / "output.json").write_text(json.dumps({"expert_specialization": {"middle_S512": spec}}))
+    return exp
 
 
 def test_validate_cli_end_to_end(tmp_path):
@@ -202,22 +220,105 @@ def test_validate_cli_end_to_end(tmp_path):
     np.savez(tmp_path / "profiles_L1.npz", kind="moe_fused", **prof)
     abl = ablation_damage(m, ads[1], iter(batches()), N_AXES)
     np.savez(tmp_path / "ablation_L1.npz", kind="moe_fused", **abl)
-    # fake Experiments-V3 layout with a symmetric 8x8 target
-    pooled = pool_halves(prof)
-    T = factor_distances(pooled)["direction"]
-    exp = tmp_path / "exp" / "results" / "exp3b"
-    exp.mkdir(parents=True)
-    import pandas as pd
-    pd.DataFrame(T, columns=[f"E{i}" for i in range(8)]).to_csv(exp / "oracle_distance_matrix_middle.csv", index=False)
-    out = subprocess.run([sys.executable, str(ROOT / "scripts" / "run_validate.py"),
-                          "--profiles", str(tmp_path / "profiles_L1.npz"),
-                          "--ablation", str(tmp_path / "ablation_L1.npz"),
-                          "--experiments-dir", str(tmp_path / "exp"), "--n-boot", "100"],
+    T = factor_distances(pool_halves(prof))["direction"]
+    exp = _fake_experiments_dir(tmp_path, T)
+    assert load_wikitext_usage(exp, "middle").shape == (8,)
+    for src, name in [("wikitext", "profiles_L1_validate_middle.md"), ("both", "profiles_L1_validate_middle_both.md")]:
+        out = subprocess.run([sys.executable, str(ROOT / "scripts" / "run_validate.py"),
+                              "--profiles", str(tmp_path / "profiles_L1.npz"),
+                              "--ablation", str(tmp_path / "ablation_L1.npz"), "--usage-source", src,
+                              "--experiments-dir", str(exp), "--n-boot", "100"],
+                             capture_output=True, text=True)
+        assert out.returncode == 0, out.stderr
+        assert "| direction |" in out.stdout and "+1.000" in out.stdout
+        assert (tmp_path / name).exists()
+    assert "usage_probe alone" in out.stdout and "usage_wikitext alone" in out.stdout
+    assert set(half(prof, 0)) == set(prof)
+
+
+# --------------------------------------------------------------- merge damage
+def test_merge_pair_averages_and_restores():
+    m = tiny_olmoe()
+    ad = make_adapters(m)[1]
+    ex = ad.mlp.experts
+    g0, d0 = ex.gate_up_proj.data.clone(), ex.down_proj.data.clone()
+    ids = torch.randint(0, VOCAB, (2, 9))
+    base = m(input_ids=ids).logits
+    with merge_pair(ad, 2, 6):
+        avg = 0.5 * (g0[2] + g0[6])
+        torch.testing.assert_close(ex.gate_up_proj.data[2], avg)
+        torch.testing.assert_close(ex.gate_up_proj.data[6], avg)
+        torch.testing.assert_close(ex.gate_up_proj.data[0], g0[0])  # others untouched
+        assert not torch.allclose(m(input_ids=ids).logits, base)
+    assert torch.equal(ex.gate_up_proj.data, g0) and torch.equal(ex.down_proj.data, d0)  # bitwise restore
+    with pytest.raises(ValueError):
+        with merge_pair(ad, 3, 3):
+            pass
+
+
+def test_sample_pairs():
+    p = sample_pairs(8, 10, seed=1)
+    assert p.shape == (10, 2) and (p[:, 0] < p[:, 1]).all() and len({tuple(r) for r in p}) == 10
+    assert np.array_equal(p, sample_pairs(8, 10, seed=1))
+    assert len(sample_pairs(8, 0, seed=1)) == 28
+
+
+def test_merge_damage_matches_manual_kl():
+    import torch.nn.functional as F
+    m = tiny_olmoe()
+    ad = make_adapters(m)[1]
+    bl = batches(per_axis=3, bs=3)
+    pairs = np.array([[0, 1], [2, 5]])
+    res = merge_damage(m, ad, iter(bl), N_AXES, pairs)
+    assert res["kl"].shape == (2, N_AXES) and (res["kl"] > 0).all()
+    a, _s, ids, mask = bl[0]  # the only batch of axis 0
+    mm = mask[:, 1:].bool() & mask[:, :-1].bool()
+    lb = F.log_softmax(m(input_ids=ids, attention_mask=mask).logits[:, :-1][mm].float(), -1)
+    with merge_pair(ad, 2, 5):
+        lm = F.log_softmax(m(input_ids=ids, attention_mask=mask).logits[:, :-1][mm].float(), -1)
+    manual = (lb.exp() * (lb - lm)).sum(-1).mean().item()
+    assert abs(res["kl"][1, 0] - manual) < 1e-6
+
+
+def test_profile_score_detects_signal_and_control():
+    rng = np.random.default_rng(0)
+    P, A = 300, 10
+    X = rng.uniform(size=(P, A))
+    offsets = rng.uniform(1, 5, size=A)  # some axes always hurt more: must not matter
+    Y = offsets * np.exp(2 * X) * rng.uniform(0.5, 2, size=(P, 1))
+    r = profile_score(X, Y, n_perm=200, n_boot=200)
+    assert r["score"] > 0.6 and r["p_perm"] < 0.01
+    noise = profile_score(rng.uniform(size=(P, A)), Y, n_perm=200, n_boot=200)
+    assert abs(noise["score"]) < 0.1
+    # damage driven by a control Z; X is a noisy copy of Z -> raw signal, nothing beyond Z
+    Z = rng.uniform(size=(P, A))
+    Yz = offsets * np.exp(3 * Z)
+    Xz = Z + 0.3 * rng.normal(size=(P, A))
+    assert profile_score(Xz, Yz, n_perm=200, n_boot=200)["score"] > 0.5
+    assert abs(profile_score(Xz, Yz, Z, n_perm=200, n_boot=200)["score"]) < 0.15
+
+
+def test_validate_merge_cli_end_to_end(tmp_path):
+    m = tiny_olmoe()
+    ads = make_adapters(m)
+    prof = extract_profiles(m, ads, [1], iter(batches()), N_AXES)[1]
+    np.savez(tmp_path / "profiles_L1.npz", kind="moe_fused", **prof)
+    abl = ablation_damage(m, ads[1], iter(batches()), N_AXES)
+    np.savez(tmp_path / "ablation_L1.npz", kind="moe_fused", **abl)
+    pairs = sample_pairs(8, 0, seed=0)
+    mg = merge_damage(m, ads[1], iter(batches()), N_AXES, pairs)
+    np.savez(tmp_path / "merge_L1.npz", kind="moe_fused", **mg)
+    X = axis_predictors(pool_halves(prof), pairs, abl)
+    assert set(X) >= {"direction", "rw_direction", "usage_sum", "ablation_sum"}
+    exp = _fake_experiments_dir(tmp_path, factor_distances(pool_halves(prof))["direction"])
+    out = subprocess.run([sys.executable, str(ROOT / "scripts" / "run_validate_merge.py"),
+                          "--merge", str(tmp_path / "merge_L1.npz"), "--profiles", str(tmp_path / "profiles_L1.npz"),
+                          "--ablation", str(tmp_path / "ablation_L1.npz"), "--oracle-layer", "middle",
+                          "--experiments-dir", str(exp), "--n-perm", "50"],
                          capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
-    assert "| direction |" in out.stdout and "+1.000" in out.stdout
-    assert (tmp_path / "profiles_L1_validate_middle.md").exists()
-    assert set(half(prof, 0)) == set(prof)
+    assert "## Which categories" in out.stdout and "| ablation_sum |" in out.stdout
+    assert (tmp_path / "merge_L1_analysis.md").exists()
 
 
 EXP = Path.home() / "Desktop" / "CARE-MoE" / "Experiments-V3"
