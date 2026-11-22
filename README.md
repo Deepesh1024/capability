@@ -49,11 +49,28 @@ the KL damage **on each probe category**. `run_validate_merge.py` then asks:
 - **Which categories does a merge hurt?** (primary) For each pair, does the
   per-axis predictor (e.g. per-axis direction distance) rank the 10 axes the
   same way as the pair's damage shares? Axes are z-scored across pairs (so an
-  axis that is always hurt more cannot drive it) and per-axis usage is
-  removed first. Permutation p-values, Holm-corrected.
+  axis that is always hurt more cannot drive it) and **all routing** (usage,
+  share, usage², log usage, log share) is removed first. p-values come from
+  relabelling experts (pairs share experts), Holm-corrected.
 - **How much does it hurt?** (secondary) Pair-level factor vs total probe
-  damage, with probe usage as control (matching text this time).
+  damage, with probe-text routing controls (usage sum, share sum, |usage diff|).
 - **Cross-check:** total probe damage vs the WikiText Oracle KL on the same pairs.
+
+### First result and replication
+
+First run (layer 15, pair seed 0): `rw_direction` predicted which categories a
+merge hurts beyond all routing (+0.149, p = 0.007); `direction` did not survive
+the full routing control (+0.099, p = 0.098); nothing at layer 8. The
+replication is pre-registered in [PREREGISTRATION.md](PREREGISTRATION.md):
+new pairs, probes disjoint from the profile probes, layers 12–15.
+
+```bash
+python scripts/run_profiles.py --layers 12 13 14 --n-per-axis 64 --probe-seed 0
+for L in 15 14 13 12; do
+  python scripts/run_merge_damage.py --layer $L --n-pairs 200 --pair-seed 1 --probe-seed 4 \
+    --exclude-manifest results/20261121T141434_profiles/probe_manifest.json
+done
+```
 
 Dense models: the MLP's intermediate neurons are split into `--dense-groups`
 contiguous groups, each treated as one unit (fixed, arbitrary grouping). There

@@ -7,12 +7,13 @@ Profile test ("which axes"):
   2. Shares and the per-axis predictor X [P, A] are z-scored per axis across pairs,
      so an axis that is always damaged more (or always "far") cannot drive the score.
   3. Score = mean over pairs of the Spearman correlation across the A axes.
-  4. Optional control Z [P, A] (e.g. per-axis usage): both sides are residualised on Z
-     (pooled linear fit) before step 3.
-  p-value: permute pairs of the (residualised) predictor. CI: bootstrap pairs.
+  4. Optional controls Z (e.g. per-axis routing, see routing_controls): both sides are
+     residualised on them (pooled linear fit) before step 3.
+  p-value: relabel experts of the predictor (preferred; pairs share experts) or permute
+  pairs. CI: bootstrap pairs (somewhat optimistic).
 
 Total test ("how much"): pair-level factor distance vs total probe merge damage,
-with probe usage as control (here it matches the target's text), Mantel-style
+with probe-text routing controls (matching the target's text), Mantel-style
 p-value (relabel experts of the predictor).
 """
 
@@ -55,12 +56,25 @@ def _zcols(M):
     return (M - M.mean(0, keepdims=True)) / np.where(sd == 0, 1.0, sd)
 
 
-def _residualise(M, Z):
-    """Remove the pooled linear effect of Z from M (both [P, A], already z-scored per axis)."""
-    z, m = Z.ravel(), M.ravel()
-    denom = (z * z).sum()
-    beta = (z * m).sum() / denom if denom > 0 else 0.0
-    return M - beta * Z
+def _residualise(M, Zs):
+    """Remove the pooled linear effect of the controls Zs (list of [P, A], z-scored per axis) from M."""
+    Zf = np.column_stack([z.ravel() for z in Zs])
+    beta = np.linalg.lstsq(Zf, M.ravel(), rcond=None)[0]
+    return M - (Zf @ beta).reshape(M.shape)
+
+
+def routing_controls(X: dict[str, np.ndarray], strong: bool = True) -> list[np.ndarray]:
+    """Per-axis routing controls for the profile test.
+
+    weak:   usage_sum only.
+    strong: usage_sum, share_sum, usage_sum^2, log usage_sum, log share_sum - removes linear and
+            simple nonlinear routing effects (the pre-registered primary control).
+    """
+    u = X["usage_sum"]
+    if not strong:
+        return [u]
+    sh = X["share_sum"]
+    return [u, sh, u ** 2, np.log(np.maximum(u, 1e-12)), np.log(sh + 1e-6)]
 
 
 def _row_spearman(X, Y):
@@ -73,22 +87,45 @@ def _row_spearman(X, Y):
         return np.where(den > 0, (rx * ry).sum(1) / den, np.nan)
 
 
-def profile_score(X, Y, Z=None, n_perm=2000, n_boot=2000, seed=0) -> dict:
-    """Mean within-pair Spearman between predictor X and damage shares Y across axes."""
+def profile_score(X, Y, Z=None, n_perm=2000, n_boot=2000, seed=0, perm_fn=None, n_units=None) -> dict:
+    """Mean within-pair Spearman between predictor X and damage shares Y across axes.
+
+    Z: None, one control [P, A], or a list of controls (removed together).
+    Null distribution:
+      perm_fn is None -> permute pairs of the prepared predictor;
+      perm_fn given   -> expert-level permutation: perm_fn(q) must return X recomputed with the
+                         expert labels of the predictor's features relabelled by q (length n_units).
+                         This respects that pairs share experts (preferred).
+    """
     S = Y / np.maximum(Y.sum(1, keepdims=True), 1e-30)
-    Xz, Sz = _zcols(X), _zcols(S)
-    if Z is not None:
-        Zz = _zcols(Z)
-        Xz, Sz = _residualise(Xz, Zz), _residualise(Sz, Zz)
+    Zs = None if Z is None else [_zcols(z) for z in (Z if isinstance(Z, list) else [Z])]
+
+    def prep(M):
+        Mz = _zcols(M)
+        return _residualise(Mz, Zs) if Zs else Mz
+
+    Xz, Sz = prep(X), prep(S)
     per_pair = _row_spearman(Xz, Sz)
     score = float(np.nanmean(per_pair))
     rng = np.random.default_rng(seed)
-    null = np.array([np.nanmean(_row_spearman(Xz[rng.permutation(len(Xz))], Sz)) for _ in range(n_perm)])
+    if perm_fn is None:
+        null = np.array([np.nanmean(_row_spearman(Xz[rng.permutation(len(Xz))], Sz)) for _ in range(n_perm)])
+    else:
+        null = np.array([np.nanmean(_row_spearman(prep(perm_fn(rng.permutation(n_units))), Sz))
+                         for _ in range(n_perm)])
     p = float((np.sum(np.abs(null) >= abs(score)) + 1) / (n_perm + 1))
     valid = per_pair[np.isfinite(per_pair)]
     boots = [rng.choice(valid, size=len(valid)).mean() for _ in range(n_boot)]
     return {"score": score, "ci": (float(np.percentile(boots, 2.5)), float(np.percentile(boots, 97.5))),
-            "p_perm": p, "n_pairs": int(len(valid))}
+            "p_perm": p, "null": "expert" if perm_fn is not None else "pair", "n_pairs": int(len(valid))}
+
+
+def pair_routing_controls(pooled: dict, E: int) -> dict[str, np.ndarray]:
+    """Pair-level [E, E] routing controls for the total-damage test (strong set)."""
+    u = pooled["usage"].mean(1)
+    sh = pooled["share"].mean(1)
+    return {"usage_sum": u[:, None] + u[None, :], "share_sum": sh[:, None] + sh[None, :],
+            "usage_absdiff": np.abs(u[:, None] - u[None, :])}
 
 
 def total_damage(Y: np.ndarray, tokens: np.ndarray) -> np.ndarray:

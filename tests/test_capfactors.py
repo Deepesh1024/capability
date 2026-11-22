@@ -298,6 +298,42 @@ def test_profile_score_detects_signal_and_control():
     assert abs(profile_score(Xz, Yz, Z, n_perm=200, n_boot=200)["score"]) < 0.15
 
 
+def test_pick_round_robin_respects_exclusions(tmp_path):
+    import json
+    from capfactors.probes import load_exclusions, pick_round_robin
+    pools = [("cais/mmlu", "a", [5, 1, 9, 3, 7]), ("cais/mmlu", "b", [2, 8, 0])]
+    full = pick_round_robin(pools, 6, "test")
+    assert full == [("cais/mmlu", "a", 5), ("cais/mmlu", "b", 2), ("cais/mmlu", "a", 1),
+                    ("cais/mmlu", "b", 8), ("cais/mmlu", "a", 9), ("cais/mmlu", "b", 0)]
+    man = tmp_path / "probe_manifest.json"
+    man.write_text(json.dumps({"items": [{"axis": 0, "source": {"dataset": "cais/mmlu", "config": "a",
+                                                                 "split": "test", "row": 1}},
+                                         {"axis": 0, "source": {"dataset": "cais/mmlu", "config": "b",
+                                                                 "split": "test", "row": 2}}]}))
+    ex = load_exclusions([man])
+    picked = pick_round_robin(pools, 6, "test", ex)
+    assert ("cais/mmlu", "a", 1) not in picked and ("cais/mmlu", "b", 2) not in picked
+    assert len(picked) == 6 and len(set(picked)) == 6
+    assert pick_round_robin(pools, 6, "validation", ex) == full  # exclusions are split-specific
+
+
+def test_profile_score_expert_permutation_and_multi_controls():
+    rng = np.random.default_rng(5)
+    E, A = 24, 10
+    feat = rng.normal(size=(E, A))
+    pairs = sample_pairs(E, 0, seed=0)
+    i, j = pairs[:, 0], pairs[:, 1]
+    make = lambda f: np.abs(f[i] - f[j])  # noqa: E731
+    X = make(feat)
+    Y = np.exp(2 * X) * rng.uniform(1, 3, size=A)
+    r = profile_score(X, Y, [rng.uniform(size=X.shape), rng.uniform(size=X.shape)], n_perm=200, n_boot=100,
+                      perm_fn=lambda q: make(feat[q]), n_units=E)
+    assert r["null"] == "expert" and r["score"] > 0.5 and r["p_perm"] < 0.01
+    null = profile_score(make(rng.normal(size=(E, A))), Y, None, n_perm=200, n_boot=100,
+                         perm_fn=lambda q: make(rng.normal(size=(E, A))[q]), n_units=E)
+    assert null["p_perm"] > 0.01
+
+
 def test_validate_merge_cli_end_to_end(tmp_path):
     m = tiny_olmoe()
     ads = make_adapters(m)
@@ -318,6 +354,7 @@ def test_validate_merge_cli_end_to_end(tmp_path):
                          capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
     assert "## Which categories" in out.stdout and "| ablation_sum |" in out.stdout
+    assert "Primary: given all routing" in out.stdout and "(routing baseline)" in out.stdout
     assert (tmp_path / "merge_L1_analysis.md").exists()
 
 
