@@ -70,28 +70,56 @@ def _format_arc(row) -> str:
     return f"Question: {row['question']}\n{choices}\nAnswer: {ans}. {texts[labels.index(ans)]}"
 
 
-def build_probe_set(n_per_axis: int = 64, seed: int = 0, split: str = "test") -> ProbeSet:
-    """Download and sample `n_per_axis` items per axis, balanced across the axis' subjects."""
+def load_exclusions(manifest_paths) -> set[tuple]:
+    """(dataset, config, split, row) keys of every item listed in earlier probe_manifest.json files."""
+    keys = set()
+    for p in manifest_paths or []:
+        for it in json.loads(Path(p).read_text())["items"]:
+            s = it["source"]
+            keys.add((s["dataset"], s["config"], s["split"], int(s["row"])))
+    return keys
+
+
+def pick_round_robin(pools, n_per_axis: int, split: str, exclude: set | None = None):
+    """pools: [(ds_name, cfg, shuffled_row_ids)]. Round-robin across subjects, skipping excluded rows.
+
+    Returns [(ds_name, cfg, row)]. Excluded rows are dropped *after* shuffling, so the order of the
+    remaining rows does not depend on what was excluded.
+    """
+    exclude = exclude or set()
+    pools = [(d, c, [r for r in idx if (d, c, split, r) not in exclude]) for d, c, idx in pools]
+    picked, k = [], 0
+    while len(picked) < n_per_axis and any(k < len(p[2]) for p in pools):
+        for d, c, idx in pools:
+            if k < len(idx) and len(picked) < n_per_axis:
+                picked.append((d, c, idx[k]))
+        k += 1
+    return picked
+
+
+def build_probe_set(n_per_axis: int = 64, seed: int = 0, split: str = "test", exclude: set | None = None) -> ProbeSet:
+    """Download and sample `n_per_axis` items per axis, balanced across the axis' subjects.
+
+    `exclude`: keys from load_exclusions(); those rows are never used (e.g. to keep the probes of a
+    merge-damage run disjoint from the probes the profiles were computed on).
+    """
     from datasets import load_dataset
 
     rng = random.Random(seed)
     items: list[ProbeItem] = []
     for a, (axis, sources) in enumerate(AXES.items()):
-        pools = []
+        datasets_, pools = {}, []
         for ds_name, cfg in sources:
             ds = load_dataset(ds_name, cfg, split=split)
             idx = list(range(len(ds)))
             rng.shuffle(idx)
-            pools.append((ds_name, cfg, ds, idx))
-        # round-robin across subjects so each axis is balanced
-        picked, k = [], 0
-        while len(picked) < n_per_axis and any(k < len(p[3]) for p in pools):
-            for ds_name, cfg, ds, idx in pools:
-                if k < len(idx) and len(picked) < n_per_axis:
-                    picked.append((ds_name, cfg, ds, idx[k]))
-            k += 1
-        for ds_name, cfg, ds, row_i in picked:
-            row = ds[row_i]
+            datasets_[(ds_name, cfg)] = ds
+            pools.append((ds_name, cfg, idx))
+        picked = pick_round_robin(pools, n_per_axis, split, exclude)
+        if len(picked) < n_per_axis:
+            raise ValueError(f"Axis {axis}: only {len(picked)} rows left after exclusions (wanted {n_per_axis}).")
+        for ds_name, cfg, row_i in picked:
+            row = datasets_[(ds_name, cfg)][row_i]
             text = _format_arc(row) if ds_name.endswith("ai2_arc") else _format_mmlu(row)
             items.append(ProbeItem(a, text, {"dataset": ds_name, "config": cfg, "split": split, "row": row_i}))
     return ProbeSet(items, seed=seed)
