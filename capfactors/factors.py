@@ -101,25 +101,39 @@ def extract_profiles(model, adapters, layers, batch_iter, n_axes) -> dict[int, d
 
 @torch.no_grad()
 def ablation_damage(model, adapter: LayerAdapter, batch_iter, n_axes, units=None):
-    """Per-axis damage when each unit is removed, one unit at a time."""
+    """Per-axis damage when each unit is removed, one unit at a time.
+
+    Also kept separately for two disjoint halves of the probe set (even / odd sample id):
+    kl_halves [2, E, A], dce_halves [2, E, A], tokens_halves [2, A]. The agreement between the
+    halves is the noise ceiling for any predictor of the per-axis damage profile.
+    """
     units = list(range(adapter.n_units)) if units is None else list(units)
     E = adapter.n_units
-    kl = np.zeros((E, n_axes))
-    dce = np.zeros((E, n_axes))
-    count = np.zeros(n_axes)
+    kl = np.zeros((2, E, n_axes))
+    dce = np.zeros((2, E, n_axes))
+    count = np.zeros((2, n_axes))
     model.eval()
-    for a, _sids, ids, mask in batch_iter:
+    for a, sids, ids, mask in batch_iter:
         m = (mask[:, 1:].bool() & mask[:, :-1].bool())
         labels = ids[:, 1:][m]
+        half = torch.tensor([s % 2 for s in sids], device=ids.device)[:, None].expand_as(m)[m]  # per position
+        sel = [half == 0, half == 1]
         base_lp = F.log_softmax(model(input_ids=ids, attention_mask=mask).logits[:, :-1][m].float(), -1)
         base_ce = -base_lp.gather(1, labels[:, None]).squeeze(1)
         p_base = base_lp.exp()
-        count[a] += labels.numel()
+        for h in (0, 1):
+            count[h, a] += float(sel[h].sum())
         for u in units:
             with adapter.ablate([u]):
                 lp = F.log_softmax(model(input_ids=ids, attention_mask=mask).logits[:, :-1][m].float(), -1)
-            kl[u, a] += float((p_base * (base_lp - lp)).sum())
-            dce[u, a] += float((-lp.gather(1, labels[:, None]).squeeze(1) - base_ce).sum())
-    if (count == 0).any():
-        raise ValueError(f"Some axes have no tokens: {count}")
-    return {"kl": kl / count, "dce": dce / count, "tokens": count, "units": np.array(units)}
+            kl_tok = (p_base * (base_lp - lp)).sum(-1)
+            dce_tok = -lp.gather(1, labels[:, None]).squeeze(1) - base_ce
+            for h in (0, 1):
+                kl[h, u, a] += float(kl_tok[sel[h]].sum())
+                dce[h, u, a] += float(dce_tok[sel[h]].sum())
+    tot = count.sum(0)
+    if (tot == 0).any():
+        raise ValueError(f"Some axes have no tokens: {tot}")
+    safe = np.where(count == 0, 1.0, count)
+    return {"kl": kl.sum(0) / tot, "dce": dce.sum(0) / tot, "tokens": tot, "units": np.array(units),
+            "kl_halves": kl / safe[:, None, :], "dce_halves": dce / safe[:, None, :], "tokens_halves": count}

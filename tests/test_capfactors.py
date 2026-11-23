@@ -334,6 +334,63 @@ def test_profile_score_expert_permutation_and_multi_controls():
     assert null["p_perm"] > 0.01
 
 
+def test_output_merge_matches_manual_and_restores():
+    from capfactors.merge import output_merge_pair
+    m = tiny_olmoe()
+    ad = make_adapters(m)[1]
+    x = torch.randn(2, 7, 32)
+    ref = ad.mlp(x)
+    xf = x.reshape(-1, 32)
+    _, top_i, top_w = ad.routing(xf)
+    i, j = 1, 4
+    avg = lambda z: 0.5 * (ad.unit_forward(i, z) + ad.unit_forward(j, z))  # noqa: E731
+    expected = torch.zeros_like(xf)
+    for n in range(xf.shape[0]):
+        for k in range(ad.top_k):
+            e = int(top_i[n, k])
+            f = avg(xf[n:n + 1])[0] if e in (i, j) else ad.unit_forward(e, xf[n:n + 1])[0]
+            expected[n] += top_w[n, k] * f
+    with output_merge_pair(ad, i, j):
+        got = ad.mlp(x).reshape(-1, 32)
+    torch.testing.assert_close(got, expected, rtol=1e-5, atol=1e-5)
+    torch.testing.assert_close(ad.mlp(x), ref)  # hook removed
+    ids = torch.randint(0, VOCAB, (2, 9))
+    res = merge_damage(m, ad, iter(batches()), N_AXES, np.array([[1, 4]]), operator="output")
+    assert str(res["operator"]) == "output" and (res["kl"] > 0).all()
+
+
+def test_ablation_halves_pool_to_total():
+    m = tiny_olmoe()
+    ad = make_adapters(m)[1]
+    res = ablation_damage(m, ad, iter(batches(per_axis=6, bs=3)), N_AXES)
+    c = res["tokens_halves"]
+    assert (c > 0).all() and np.allclose(c.sum(0), res["tokens"])
+    pooled = (res["kl_halves"] * c[:, None, :]).sum(0) / c.sum(0)
+    np.testing.assert_allclose(pooled, res["kl"], rtol=1e-6)
+
+
+def test_uniqueness_and_validate_ablation_cli(tmp_path):
+    from capfactors.expert_analysis import _uniqueness, expert_predictors
+    V = np.random.default_rng(0).normal(size=(5, 3, 8))
+    V[3] = V[1]
+    U = _uniqueness(V)
+    assert U.shape == (5, 3) and np.allclose(U[1], 0) and np.allclose(U[3], 0) and (U[0] > 0).all()
+    m = tiny_olmoe()
+    ads = make_adapters(m)
+    prof = extract_profiles(m, ads, [1], iter(batches()), N_AXES)[1]
+    assert set(expert_predictors(pool_halves(prof))) >= {"usage", "share", "uniqueness_rw", "routed_contribution"}
+    np.savez(tmp_path / "profiles_L1.npz", kind="moe_fused", **prof)
+    abl = ablation_damage(m, ads[1], iter(batches(per_axis=6, bs=3)), N_AXES)
+    np.savez(tmp_path / "ablation_L1.npz", kind="moe_fused", **abl)
+    out = subprocess.run([sys.executable, str(ROOT / "scripts" / "run_validate_ablation.py"),
+                          "--layer", "1", str(tmp_path / "profiles_L1.npz"), str(tmp_path / "ablation_L1.npz"),
+                          "--primary-layers", "1", "--n-perm", "30", "--out", str(tmp_path / "pruning")],
+                         capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    assert "## Ceiling and routing" in out.stdout and "| 1* | uniqueness_rw |" in out.stdout
+    assert (tmp_path / "pruning.md").exists()
+
+
 def test_validate_merge_cli_end_to_end(tmp_path):
     m = tiny_olmoe()
     ads = make_adapters(m)

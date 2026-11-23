@@ -31,6 +31,8 @@ def main():
     p.add_argument("--probe-seed", type=int, default=3, help="differs from the profile (0) and ablation (1, 2) runs")
     p.add_argument("--max-len", type=int, default=256)
     p.add_argument("--batch-size", type=int, default=8)
+    p.add_argument("--operator", choices=["weight", "output"], default="weight",
+                   help="weight: average parameters (Oracle operator); output: average the two experts' outputs")
     p.add_argument("--exclude-manifest", nargs="*", default=[],
                    help="probe_manifest.json files whose items must not be used (e.g. the profile run's)")
     p.add_argument("--device", default="cuda")
@@ -43,7 +45,7 @@ def main():
     if used & exclude:
         raise SystemExit(f"{len(used & exclude)} probe items overlap the excluded manifests.")
 
-    run = new_run_dir(Path(a.out), f"merge_L{a.layer}")
+    run = new_run_dir(Path(a.out), f"merge_L{a.layer}" if a.operator == "weight" else f"outmerge_L{a.layer}")
     write_manifest(run, vars(a), {"excluded_items": len(exclude), "overlap_with_excluded": 0})
     probes.save_manifest(run / "probe_manifest.json")
     model, tok = load_model(a.model, a.device)
@@ -51,7 +53,7 @@ def main():
     pairs = sample_pairs(ad.n_units, a.n_pairs, a.pair_seed)
 
     res = merge_damage(model, ad, batches(probes, tok, a.batch_size, a.max_len, a.device),
-                       len(probes.axis_names), pairs)
+                       len(probes.axis_names), pairs, operator=a.operator)
     np.savez_compressed(run / f"merge_L{a.layer}.npz", kind=ad.kind, **res)
     print(f"Saved per-axis merge damage for {len(pairs)} pairs in layer {a.layer} to {run}")
 
