@@ -61,6 +61,62 @@ def merge_pair(adapter: LayerAdapter, i: int, j: int):
         raise NotImplementedError("Merge damage is defined for MoE layers only.")
 
 
+@contextlib.contextmanager
+def output_merge_pair(adapter: LayerAdapter, i: int, j: int):
+    """Functional merge: experts i and j both return 0.5 * (E_i(x) + E_j(x)); weights and router unchanged.
+
+    This is the merge a perfect, function-preserving operator would produce. Comparing its damage
+    with weight averaging separates "is capability similarity informative?" from "does weight
+    averaging preserve function?".
+    """
+    if i == j:
+        raise ValueError("Cannot merge an expert with itself.")
+    if adapter.kind == "moe_list":
+        ei, ej = adapter.mlp.experts[i], adapter.mlp.experts[j]
+        state = {"busy": False}
+
+        def make_hook(other):
+            def hook(_mod, args, out):
+                if state["busy"]:
+                    return None
+                state["busy"] = True
+                try:
+                    return 0.5 * (out + other(*args))
+                finally:
+                    state["busy"] = False
+            return hook
+
+        handles = [ei.register_forward_hook(make_hook(ej)), ej.register_forward_hook(make_hook(ei))]
+    elif adapter.kind == "moe_fused":
+        def hook(_mod, args, kwargs, out):
+            names = ("hidden_states", "top_k_index", "top_k_weights")
+            vals = list(args) + [kwargs[n] for n in names[len(args):]]
+            h, top_i, top_w = vals[:3]
+            out = out.clone()
+            for a, b in ((i, j), (j, i)):
+                hit = top_i == a                              # [N, k]
+                tok = hit.any(-1).nonzero(as_tuple=True)[0]
+                if tok.numel() == 0:
+                    continue
+                w = (top_w * hit).sum(-1)[tok]                # gate weight of expert a on those tokens
+                x = h[tok]
+                corr = 0.5 * (adapter.unit_forward(b, x).float() - adapter.unit_forward(a, x).float())
+                out.index_add_(0, tok, (w[:, None].float() * corr).to(out.dtype))
+            return out
+
+        handles = [adapter.mlp.experts.register_forward_hook(hook, with_kwargs=True)]
+    else:
+        raise NotImplementedError("Merge damage is defined for MoE layers only.")
+    try:
+        yield
+    finally:
+        for hd in handles:
+            hd.remove()
+
+
+OPERATORS = {"weight": merge_pair, "output": output_merge_pair}
+
+
 def sample_pairs(n_units: int, n_pairs: int, seed: int) -> np.ndarray:
     """Uniform random pairs (i < j) without replacement; n_pairs <= 0 means all pairs."""
     iu = np.stack(np.triu_indices(n_units, 1), axis=1)
@@ -71,8 +127,10 @@ def sample_pairs(n_units: int, n_pairs: int, seed: int) -> np.ndarray:
 
 
 @torch.no_grad()
-def merge_damage(model, adapter: LayerAdapter, batch_iter, n_axes: int, pairs: np.ndarray) -> dict:
-    """Per-axis damage of merging each pair (one pair at a time)."""
+def merge_damage(model, adapter: LayerAdapter, batch_iter, n_axes: int, pairs: np.ndarray,
+                 operator: str = "weight") -> dict:
+    """Per-axis damage of merging each pair (one pair at a time) with the given operator."""
+    op = OPERATORS[operator]
     P = len(pairs)
     kl = np.zeros((P, n_axes))
     dce = np.zeros((P, n_axes))
@@ -86,10 +144,11 @@ def merge_damage(model, adapter: LayerAdapter, batch_iter, n_axes: int, pairs: n
         p_base = base_lp.exp()
         count[a] += labels.numel()
         for k, (i, j) in enumerate(pairs):
-            with merge_pair(adapter, int(i), int(j)):
+            with op(adapter, int(i), int(j)):
                 lp = F.log_softmax(model(input_ids=ids, attention_mask=mask).logits[:, :-1][m].float(), -1)
             kl[k, a] += float((p_base * (base_lp - lp)).sum())
             dce[k, a] += float((-lp.gather(1, labels[:, None]).squeeze(1) - base_ce).sum())
     if (count == 0).any():
         raise ValueError(f"Some axes have no tokens: {count}")
-    return {"pairs": np.asarray(pairs), "kl": kl / count, "dce": dce / count, "tokens": count}
+    return {"pairs": np.asarray(pairs), "kl": kl / count, "dce": dce / count, "tokens": count,
+            "operator": np.array(operator)}
