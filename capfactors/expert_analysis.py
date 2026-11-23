@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .axis_analysis import profile_score
+from .axis_analysis import profile_score, row_shares
 
 ROUTING = ("usage", "share")
 
@@ -49,39 +49,50 @@ def expert_predictors(pooled: dict) -> dict[str, np.ndarray]:
     return out
 
 
-def strong_routing(P: dict) -> list[np.ndarray]:
+def strong_routing(P: dict, row_normalize: bool = False) -> list[np.ndarray]:
+    """Usage, share and their nonlinear forms; from per-expert row shares when row_normalize."""
     u, sh = P["usage"], P["share"]
+    if row_normalize:
+        u, sh = row_shares(u), row_shares(sh)
     return [u, sh, u ** 2, np.log(np.maximum(u, 1e-12)), np.log(sh + 1e-6)]
 
 
-def ceilings(abl: dict, Z, n_perm=500) -> dict:
-    """Split-half agreement of the pruning fingerprint, raw and beyond routing (both directions averaged)."""
+def ceilings(abl: dict, Z, n_perm=500, row_normalize=False) -> dict:
+    """Split-half agreement of the pruning fingerprint, raw and beyond routing (both directions averaged).
+
+    This is the agreement of two noisy halves; for a noise-free predictor scored against one half the
+    bound is approximately its square root (reported as `bound`).
+    """
     K0, K1 = abl["kl_halves"]
     out = {}
     for name, ctl in (("raw", None), ("beyond_routing", Z)):
-        a = profile_score(K0, K1, ctl, n_perm, 200, seed=0)
-        b = profile_score(K1, K0, ctl, n_perm, 200, seed=1)
-        out[name] = {"score": 0.5 * (a["score"] + b["score"]), "p_perm": max(a["p_perm"], b["p_perm"])}
+        a = profile_score(K0, K1, ctl, n_perm, 200, seed=0, row_normalize=row_normalize)
+        b = profile_score(K1, K0, ctl, n_perm, 200, seed=1, row_normalize=row_normalize)
+        s = 0.5 * (a["score"] + b["score"])
+        out[name] = {"score": s, "bound": float(np.sqrt(max(s, 0.0))), "p_perm": max(a["p_perm"], b["p_perm"])}
     return out
 
 
-def evaluate_layer(pooled: dict, abl: dict, n_perm=2000) -> dict:
+def evaluate_layer(pooled: dict, abl: dict, n_perm=2000, row_normalize=False) -> dict:
     """Score every predictor against the pruning fingerprint.
 
-    score_halves: mean of the scores against each half (comparable to the ceiling).
+    score_halves: mean of the scores against each half (comparable to the ceiling bound).
     p values: expert permutation against the pooled fingerprint (rows of X are experts).
+    row_normalize: predictors, controls and target all as per-expert shares (see profile_score).
     """
     P = expert_predictors(pooled)
-    Z = strong_routing(P)
+    Z = strong_routing(P, row_normalize)
     K0, K1 = abl["kl_halves"]
-    res = {"ceiling": ceilings(abl, Z), "predictors": {}}
+    res = {"ceiling": ceilings(abl, Z, row_normalize=row_normalize), "predictors": {},
+           "row_normalize": row_normalize}
     for name, X in P.items():
         r = {}
         for tag, ctl in (("raw", None), ("beyond_routing", None if name in ROUTING else Z)):
             if tag == "beyond_routing" and name in ROUTING:
                 continue
-            pooled_r = profile_score(X, abl["kl"], ctl, n_perm, 500, seed=0)
-            halves = [profile_score(X, K, ctl, 0, 50, seed=0)["score"] for K in (K0, K1)]
+            pooled_r = profile_score(X, abl["kl"], ctl, n_perm, 500, seed=0, row_normalize=row_normalize)
+            halves = [profile_score(X, K, ctl, 0, 50, seed=0, row_normalize=row_normalize)["score"]
+                      for K in (K0, K1)]
             r[tag] = {"score_halves": float(np.mean(halves)), "score_pooled": pooled_r["score"],
                       "p_perm": pooled_r["p_perm"]}
         res["predictors"][name] = r

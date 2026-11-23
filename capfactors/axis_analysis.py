@@ -87,10 +87,20 @@ def _row_spearman(X, Y):
         return np.where(den > 0, (rx * ry).sum(1) / den, np.nan)
 
 
-def profile_score(X, Y, Z=None, n_perm=2000, n_boot=2000, seed=0, perm_fn=None, n_units=None) -> dict:
+def row_shares(M):
+    """Each row divided by its sum of absolute values: removes the per-row (per-expert / per-pair) scale."""
+    return M / np.maximum(np.abs(M).sum(1, keepdims=True), 1e-30)
+
+
+def profile_score(X, Y, Z=None, n_perm=2000, n_boot=2000, seed=0, perm_fn=None, n_units=None,
+                  row_normalize=False) -> dict:
     """Mean within-pair Spearman between predictor X and damage shares Y across axes.
 
     Z: None, one control [P, A], or a list of controls (removed together).
+    row_normalize: also turn X into row shares, like the target. Without it a strong per-row scale
+      factor in X distorts the per-axis z-scoring. Controls are used as given: build them from row
+      shares too (expert_analysis.strong_routing(..., row_normalize=True)). Added after the pruning
+      pre-registration (default False keeps the pre-registered analysis unchanged).
     Null distribution:
       perm_fn is None -> permute pairs of the prepared predictor;
       perm_fn given   -> expert-level permutation: perm_fn(q) must return X recomputed with the
@@ -98,13 +108,14 @@ def profile_score(X, Y, Z=None, n_perm=2000, n_boot=2000, seed=0, perm_fn=None, 
                          This respects that pairs share experts (preferred).
     """
     S = Y / np.maximum(Y.sum(1, keepdims=True), 1e-30)
+    norm = row_shares if row_normalize else (lambda M: M)
     Zs = None if Z is None else [_zcols(z) for z in (Z if isinstance(Z, list) else [Z])]
 
-    def prep(M):
-        Mz = _zcols(M)
+    def prep(M, is_x=True):
+        Mz = _zcols(norm(M) if is_x else M)
         return _residualise(Mz, Zs) if Zs else Mz
 
-    Xz, Sz = prep(X), prep(S)
+    Xz, Sz = prep(X), prep(S, is_x=False)
     per_pair = _row_spearman(Xz, Sz)
     score = float(np.nanmean(per_pair))
     rng = np.random.default_rng(seed)
