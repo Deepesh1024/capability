@@ -391,6 +391,17 @@ def test_uniqueness_and_validate_ablation_cli(tmp_path):
     assert (tmp_path / "pruning.md").exists()
 
 
+def test_row_normalize_removes_per_row_scale():
+    rng = np.random.default_rng(2)
+    E, A = 60, 10
+    prof = rng.uniform(0.5, 1.5, size=(E, A))
+    Y = prof * rng.uniform(1, 100, size=(E, 1))           # target with a per-expert scale
+    X = prof * rng.uniform(1, 1000, size=(E, 1))          # predictor with a different, huge per-expert scale
+    raw = profile_score(X, Y, None, 50, 50)["score"]
+    rn = profile_score(X, Y, None, 50, 50, row_normalize=True)["score"]
+    assert rn > 0.99 and rn > raw                          # identical profiles once scale is removed
+
+
 def test_validate_merge_cli_end_to_end(tmp_path):
     m = tiny_olmoe()
     ads = make_adapters(m)
