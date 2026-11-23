@@ -41,6 +41,8 @@ def main():
     p.add_argument("--row-normalize", action="store_true",
                    help="predictors and routing controls as per-expert shares, like the target (corrected "
                         "analysis; the pruning pre-registration used the default)")
+    p.add_argument("--primary-predictors", nargs="*", default=None,
+                   help="restrict the Holm family to these predictors (default: all non-routing predictors)")
     p.add_argument("--n-perm", type=int, default=2000)
     p.add_argument("--out", type=Path, required=True, help="output path without extension")
     a = p.parse_args()
@@ -58,7 +60,8 @@ def main():
         results[int(L)] = evaluate_layer(pool_halves(prof), abl, a.n_perm, a.row_normalize)
 
     fam = [(L, n) for L in results if L in a.primary_layers
-           for n in results[L]["predictors"] if n not in ROUTING]
+           for n in results[L]["predictors"]
+           if n not in ROUTING and (a.primary_predictors is None or n in a.primary_predictors)]
     for (L, n), ph in zip(fam, holm([results[L]["predictors"][n]["beyond_routing"]["p_perm"] for L, n in fam])):
         results[L]["predictors"][n]["beyond_routing"]["p_holm"] = float(ph)
 
