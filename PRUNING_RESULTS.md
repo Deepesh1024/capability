@@ -57,3 +57,55 @@ significant in any layer (+0.02 to +0.11, p ≥ 0.07).
   routed there.
 - Layer 15 is different: routing reaches only ≈ 77% of the ceiling, yet no tested measure
   captures the rest.
+
+---
+
+## Addendum (exploratory, added after the pre-registered analysis)
+
+Found while answering the Interp4Science reviews: the profile test turns the **target** into
+per-expert shares but compared it with **predictors and routing controls on their raw scale**.
+Response strength is almost entirely one per-expert scale factor (top singular value
+99.3–99.8% of the matrix, effective rank ≈ 1.0), so the mismatch distorted the per-category
+z-scoring. The corrected analysis (`run_validate_ablation.py --row-normalize`, code in commit
+509e48a) puts predictor, routing controls and target all on per-expert shares. Same runs, same
+predictors and controls, 2000 expert permutations. Full tables:
+`results/pruning_analysis_20261123_rownorm.md`, `results/reviewer_checks_20261123.md`.
+The pre-registered results above are unchanged and remain the confirmatory ones.
+
+### Ceiling and routing (corrected)
+
+| Layer | Split-half | ≈ Bound (√) | Routing / bound | Room beyond routing |
+|---|---|---|---|---|
+| 8 | 0.449 | 0.670 | 92% | +0.149 (p 0.002) |
+| 12 | 0.463 | 0.681 | 89% | +0.142 (p 0.002) |
+| 13 | 0.407 | 0.638 | 95% | +0.110 (p 0.014) |
+| 14 | 0.506 | 0.711 | 85% | +0.173 (p 0.002) |
+| 15 | 0.421 | 0.649 | 84% | +0.159 (p 0.006) |
+
+With consistent scaling there is a reliable remainder beyond routing in every layer.
+
+### Response strength beyond all routing (corrected)
+
+| Layer | `forced_norm` | Holm p (12–15 family) |
+|---|---|---|
+| 8 | +0.226 (p 0.0005) | – |
+| 12 | +0.182 | 0.010 |
+| 13 | +0.197 | 0.010 |
+| 14 | +0.214 | 0.010 |
+| 15 | +0.173 | 0.010 |
+
+Other predictors beyond routing with Holm p < 0.05: `rw_norm` and `routed_contribution`
+(layers 12–13), `uniqueness_dir` (12–15), `uniqueness_rw` (13–15). Under the corrected
+analysis layer 15 is no longer an exception.
+
+### Reviewer checks (KQDt #2)
+
+- **Not one scale factor.** Removing each expert's scale leaves an effective rank of 4–5.3,
+  and that category-specific part predicts the pruning fingerprint beyond routing in every
+  layer (+0.21 to +0.35, p = 0.0005), also after removing the rank-1 component.
+- **One-number baseline.** Mean output size predicts each expert's *total* pruning damage
+  beyond usage and share in layers 12–14 (+0.31 to +0.34, p ≤ 0.016), not at 8 (p = 0.13)
+  or 15 (p = 0.07).
+
+These corrected results are exploratory. The planned all-16-layer pruning run will
+pre-register the corrected analysis as its primary test.

@@ -38,6 +38,9 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--layer", nargs=3, action="append", required=True, metavar=("L", "PROFILES", "ABLATION"))
     p.add_argument("--primary-layers", type=int, nargs="*", default=[12, 13, 14, 15])
+    p.add_argument("--row-normalize", action="store_true",
+                   help="predictors and routing controls as per-expert shares, like the target (corrected "
+                        "analysis; the pruning pre-registration used the default)")
     p.add_argument("--n-perm", type=int, default=2000)
     p.add_argument("--out", type=Path, required=True, help="output path without extension")
     a = p.parse_args()
@@ -52,7 +55,7 @@ def main():
             raise SystemExit(f"{abl_path} has no kl_halves; rerun run_ablation.py with the current code.")
         if len(abl["units"]) != abl["kl"].shape[0]:
             raise SystemExit("Ablation must cover all experts.")
-        results[int(L)] = evaluate_layer(pool_halves(prof), abl, a.n_perm)
+        results[int(L)] = evaluate_layer(pool_halves(prof), abl, a.n_perm, a.row_normalize)
 
     fam = [(L, n) for L in results if L in a.primary_layers
            for n in results[L]["predictors"] if n not in ROUTING]
@@ -63,20 +66,24 @@ def main():
     a.out.with_suffix(".json").write_text(json.dumps(results, indent=1, default=float))
 
     lines = ["# Pruning fingerprint: what does the model lose per category when one expert is removed?", "",
+             f"Inputs: {'all per-expert shares (row-normalized)' if a.row_normalize else 'raw predictors (pre-registered analysis)'}.", "",
              "Scores: mean over experts of the Spearman correlation across the 10 categories between the predictor "
              "and the expert's damage shares (z-scored per category across experts). 'Halves' scores are averaged "
              "over the two disjoint probe halves, so they are directly comparable with the ceiling. p: expert "
              f"permutation against the pooled fingerprint; Holm across the primary family (layers "
              f"{a.primary_layers}, non-routing predictors, beyond routing).", ""]
     lines += ["## Ceiling and routing", "",
-              "| Layer | Ceiling (split-half) | Room beyond routing | usage | share | routing / ceiling |",
-              "|---|---|---|---|---|---|"]
+              "Split-half = agreement of the two noisy halves; bound ≈ √split-half is the most a noise-free "
+              "predictor can reach against one half. Room beyond routing = split-half agreement after routing "
+              "is removed.", "",
+              "| Layer | Split-half | ≈ Bound | Room beyond routing | usage | share | routing / bound |",
+              "|---|---|---|---|---|---|---|"]
     for L, r in sorted(results.items()):
         c, pr = r["ceiling"], r["predictors"]
         best = max(pr["usage"]["raw"]["score_halves"], pr["share"]["raw"]["score_halves"])
-        lines.append(f"| {L} | {c['raw']['score']:+.3f} | {c['beyond_routing']['score']:+.3f} "
+        lines.append(f"| {L} | {c['raw']['score']:+.3f} | {c['raw']['bound']:.3f} | {c['beyond_routing']['score']:+.3f} "
                      f"(p {c['beyond_routing']['p_perm']:.3f}) | {pr['usage']['raw']['score_halves']:+.3f} | "
-                     f"{pr['share']['raw']['score_halves']:+.3f} | {best / c['raw']['score']:.0%} |")
+                     f"{pr['share']['raw']['score_halves']:+.3f} | {best / max(c['raw']['bound'], 1e-9):.0%} |")
     lines += ["", "## Predictors beyond all routing (primary family marked *)", "",
               "| Layer | Predictor | Raw | Beyond routing | p (experts) | Holm p |", "|---|---|---|---|---|---|"]
     for L, r in sorted(results.items()):
