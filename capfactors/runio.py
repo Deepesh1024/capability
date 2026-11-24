@@ -22,9 +22,10 @@ def load_model(model_id: str, device: str, dtype: str = "bfloat16", quant: str =
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
     tdtype = getattr(torch, dtype)
+    dmap = {"": device} if isinstance(device, str) and (device == "cuda" or device.startswith("cuda:")) else device
     if quant == "fp8":
         from transformers import FineGrainedFP8Config
-        model = AutoModelForCausalLM.from_pretrained(model_id, dtype=tdtype, device_map=device,
+        model = AutoModelForCausalLM.from_pretrained(model_id, dtype=tdtype, device_map=dmap,
                                                      quantization_config=FineGrainedFP8Config())
         return model.eval(), AutoTokenizer.from_pretrained(model_id)
     if quant != "none":
@@ -39,7 +40,8 @@ def load_model(model_id: str, device: str, dtype: str = "bfloat16", quant: str =
             # removal could not be applied; load it dequantised (bf16, ~42 GB for gpt-oss-20b).
             from transformers import Mxfp4Config
             kw["quantization_config"] = Mxfp4Config(dequantize=True)
-        model = AutoModelForCausalLM.from_pretrained(model_id, dtype=tdtype, device_map=device, **kw)
+        model = AutoModelForCausalLM.from_pretrained(model_id, dtype=tdtype, device_map=dmap, **kw)
+        model = model.to(device)
         return model.eval(), AutoTokenizer.from_pretrained(model_id)
     try:
         model = AutoModelForCausalLM.from_pretrained(model_id, dtype=tdtype)
