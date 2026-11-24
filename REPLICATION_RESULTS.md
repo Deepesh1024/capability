@@ -4,7 +4,7 @@ Runs: profiles `results/20261122T130547_profiles` (layers 12–14; probe manifes
 to `20261121T141434_profiles`, 640 items), merge damage `results/20261122T13*_merge_L{12..15}`
 (pair seed 1, probe seed 4, 200 pairs, 0 probe items shared with the profile probes;
 21 of 200 layer-15 pairs coincide with the first run, about what chance gives).
-Analysis: `scripts/run_validate_merge.py` at commit 59d5d9b, 2000 permutations.
+Analysis: `scripts/run_validate_merge.py` at commit 87c9147, 2000 permutations.
 
 ## Pre-registered tests (layer 15)
 

@@ -1,6 +1,6 @@
 # Results beyond OLMoE: Qwen1.5-MoE and DeepSeek-V2-Lite (pre-registered in PREREG_MODELS.md)
 
-Pre-registration: `PREREG_MODELS.md`, committed in `a46b27f` (2026-11-24 12:51 +0530) and pushed
+Pre-registration: `PREREG_MODELS.md`, committed in `d278b57` (2026-11-24 12:51 +0530) and pushed
 before the runs started (13:12). Runs on one L40S. Both smoke tests printed `ALL OK`
 (`results/logs/smoke_*.log`):
 - each layer chose the same experts as the model's router;

@@ -4,7 +4,7 @@ Runs: profiles (probe seed 0; manifests identical across `20261121T141434`, `202
 `20261123T172704`); pruning fingerprint for all 16 layers, `results/20261123T1{7,8}*_ablation_L*`
 (probe seed 6, 640 items, identical across layers, 0 items shared with seed 0 or seed 5, all 64
 experts, two halves). Analysis: `run_validate_ablation.py --row-normalize --primary-layers 0..15
---primary-predictors forced_norm` at commit 3db4f60, 2000 expert permutations. Full table:
+--primary-predictors forced_norm` at commit 4749dc3, 2000 expert permutations. Full table:
 `results/sweep_analysis_prereg.md`.
 
 ## Pre-registered hypotheses

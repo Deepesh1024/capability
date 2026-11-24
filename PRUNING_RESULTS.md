@@ -4,7 +4,7 @@ Runs: `results/20261123T*_ablation_L{8,12,13,14,15}` — probe seed 5, 64 items 
 the same 640 items in every layer, 0 shared with the profile probes, all 64 experts, two
 disjoint halves. Profiles: `20261121T141434_profiles` (layers 8, 15) and
 `20261122T130547_profiles` (12–14). Analysis: `scripts/run_validate_ablation.py` at commit
-3d6f1c8, 2000 expert permutations. Full table: `results/pruning_analysis_20261123.md`.
+ea0297f, 2000 expert permutations. Full table: `results/pruning_analysis_20261123.md`.
 
 ## H1 (primary): some non-routing predictor beats routing in layers 12–15 — **supported**
 
@@ -67,7 +67,7 @@ per-expert shares but compared it with **predictors and routing controls on thei
 Response strength is almost entirely one per-expert scale factor (top singular value
 99.3–99.8% of the matrix, effective rank ≈ 1.0), so the mismatch distorted the per-category
 z-scoring. The corrected analysis (`run_validate_ablation.py --row-normalize`, code in commit
-509e48a) puts predictor, routing controls and target all on per-expert shares. Same runs, same
+f694a7d) puts predictor, routing controls and target all on per-expert shares. Same runs, same
 predictors and controls, 2000 expert permutations. Full tables:
 `results/pruning_analysis_20261123_rownorm.md`, `results/reviewer_checks_20261123.md`.
 The pre-registered results above are unchanged and remain the confirmatory ones.
