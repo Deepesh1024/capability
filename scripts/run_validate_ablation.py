@@ -74,7 +74,8 @@ def main():
              "and the expert's damage shares (z-scored per category across experts). 'Halves' scores are averaged "
              "over the two disjoint probe halves, so they are directly comparable with the ceiling. p: expert "
              f"permutation against the pooled fingerprint; Holm across the primary family (layers "
-             f"{a.primary_layers}, non-routing predictors, beyond routing).", ""]
+             f"{a.primary_layers}, {', '.join(a.primary_predictors) if a.primary_predictors else 'non-routing predictors'}, "
+             "beyond routing).", ""]
     lines += ["## Ceiling and routing", "",
               "Split-half = agreement of the two noisy halves; bound ≈ √split-half is the most a noise-free "
               "predictor can reach against one half. Room beyond routing = split-half agreement after routing "
