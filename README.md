@@ -150,3 +150,7 @@ multiple comparisons.
 ```bash
 python -m pytest -q tests
 ```
+
+## Other MoE models
+
+Qwen1.5/2/3/3.5-MoE, DeepSeek-V2, Mixtral, gpt-oss and Granite-MoE are supported, including shared experts and FP8 / MXFP4 checkpoints. See `MODELS.md` for what fits on one 48 GB GPU and how to run, and `PREREG_MODELS.md` for the planned test.

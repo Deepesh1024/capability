@@ -88,7 +88,11 @@ def output_merge_pair(adapter: LayerAdapter, i: int, j: int):
 
         handles = [ei.register_forward_hook(make_hook(ej)), ej.register_forward_hook(make_hook(ei))]
     elif adapter.kind == "moe_fused":
+        busy = {"on": False}  # unit_forward calls the experts module itself: do not re-enter
+
         def hook(_mod, args, kwargs, out):
+            if busy["on"]:
+                return None
             names = ("hidden_states", "top_k_index", "top_k_weights")
             vals = list(args) + [kwargs[n] for n in names[len(args):]]
             h, top_i, top_w = vals[:3]
@@ -100,7 +104,11 @@ def output_merge_pair(adapter: LayerAdapter, i: int, j: int):
                     continue
                 w = (top_w * hit).sum(-1)[tok]                # gate weight of expert a on those tokens
                 x = h[tok]
-                corr = 0.5 * (adapter.unit_forward(b, x).float() - adapter.unit_forward(a, x).float())
+                busy["on"] = True
+                try:
+                    corr = 0.5 * (adapter.unit_forward(b, x).float() - adapter.unit_forward(a, x).float())
+                finally:
+                    busy["on"] = False
                 out.index_add_(0, tok, (w[:, None].float() * corr).to(out.dtype))
             return out
 

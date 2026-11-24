@@ -30,8 +30,11 @@ def main():
     p.add_argument("--max-len", type=int, default=256)
     p.add_argument("--batch-size", type=int, default=8)
     p.add_argument("--dense-groups", type=int, default=64)
+    p.add_argument("--no-shared", action="store_true", help="skip removing the shared expert(s)")
     p.add_argument("--exclude-manifest", nargs="*", default=[],
                    help="probe_manifest.json files whose items must not be used (e.g. the profile run's)")
+    p.add_argument("--quant", choices=["none", "fp8"], default="none",
+                   help="fp8: quantise on load (for models too large for the GPU in bf16)")
     p.add_argument("--device", default="cuda")
     p.add_argument("--out", default=str(Path(__file__).resolve().parents[1] / "results"))
     a = p.parse_args()
@@ -45,12 +48,12 @@ def main():
     run = new_run_dir(Path(a.out), f"ablation_L{a.layer}")
     write_manifest(run, vars(a), {"excluded_items": len(exclude), "overlap_with_excluded": 0})
     probes.save_manifest(run / "probe_manifest.json")
-    model, tok = load_model(a.model, a.device)
+    model, tok = load_model(a.model, a.device, quant=a.quant)
     adapters = make_adapters(model, a.dense_groups)
 
     res = ablation_damage(model, adapters[a.layer],
                           batches(probes, tok, a.batch_size, a.max_len, a.device),
-                          len(probes.axis_names), a.units)
+                          len(probes.axis_names), a.units, shared=not a.no_shared)
     np.savez_compressed(run / f"ablation_L{a.layer}.npz", kind=adapters[a.layer].kind, **res)
     print(f"Saved ablation damage for layer {a.layer} to {run}")
 

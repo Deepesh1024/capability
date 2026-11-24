@@ -26,13 +26,15 @@ def main():
     p.add_argument("--max-len", type=int, default=256)
     p.add_argument("--batch-size", type=int, default=8)
     p.add_argument("--dense-groups", type=int, default=64)
+    p.add_argument("--quant", choices=["none", "fp8"], default="none",
+                   help="fp8: quantise on load (for models too large for the GPU in bf16)")
     p.add_argument("--device", default="cuda")
     p.add_argument("--out", default=str(Path(__file__).resolve().parents[1] / "results"))
     a = p.parse_args()
 
     run = new_run_dir(Path(a.out), "profiles")
     write_manifest(run, vars(a))
-    model, tok = load_model(a.model, a.device)
+    model, tok = load_model(a.model, a.device, quant=a.quant)
     adapters = make_adapters(model, a.dense_groups)
     probes = build_probe_set(a.n_per_axis, a.probe_seed)
     probes.save_manifest(run / "probe_manifest.json")

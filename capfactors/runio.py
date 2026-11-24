@@ -11,10 +11,36 @@ from pathlib import Path
 import torch
 
 
-def load_model(model_id: str, device: str, dtype: str = "bfloat16"):
+def load_model(model_id: str, device: str, dtype: str = "bfloat16", quant: str = "none"):
+    """quant: "none" (as stored / dtype), or "fp8" = quantise on load to block-wise FP8
+    (transformers FineGrainedFP8: also compresses fused MoE experts; needs a GPU with compute
+    capability >= 8.9, e.g. L40S / H100). Checkpoints that are already quantised (e.g. an
+    official -FP8 release, or gpt-oss MXFP4) load with their own config and need quant="none".
+    Note: bitsandbytes 4/8-bit only replaces nn.Linear and leaves fused 3D experts in full
+    precision, so it does not shrink MoE models in transformers >= 5; it is not offered here.
+    """
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
     tdtype = getattr(torch, dtype)
+    if quant == "fp8":
+        from transformers import FineGrainedFP8Config
+        model = AutoModelForCausalLM.from_pretrained(model_id, dtype=tdtype, device_map=device,
+                                                     quantization_config=FineGrainedFP8Config())
+        return model.eval(), AutoTokenizer.from_pretrained(model_id)
+    if quant != "none":
+        raise ValueError(f"unknown quant {quant!r}")
+    from transformers import AutoConfig
+    qc = getattr(AutoConfig.from_pretrained(model_id), "quantization_config", None)
+    if qc is not None:
+        method = qc.get("quant_method") if isinstance(qc, dict) else getattr(qc, "quant_method", None)
+        kw = {}
+        if str(method) == "mxfp4":
+            # The MXFP4 kernels replace the whole MoE forward and bypass the router module, so expert
+            # removal could not be applied; load it dequantised (bf16, ~42 GB for gpt-oss-20b).
+            from transformers import Mxfp4Config
+            kw["quantization_config"] = Mxfp4Config(dequantize=True)
+        model = AutoModelForCausalLM.from_pretrained(model_id, dtype=tdtype, device_map=device, **kw)
+        return model.eval(), AutoTokenizer.from_pretrained(model_id)
     try:
         model = AutoModelForCausalLM.from_pretrained(model_id, dtype=tdtype)
     except TypeError:  # older transformers

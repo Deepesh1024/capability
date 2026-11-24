@@ -7,9 +7,15 @@ An adapter answers four questions for one decoder layer:
   - how do we remove unit(s) from the live model?                (ablate)
 
 Supported layouts:
-  - MoE, fused experts (transformers >= 5 OLMoE: experts.gate_up_proj [E, 2I, H],
-    experts.down_proj [E, H, I]) with a top-k router module returning
-    (logits, scores, indices).
+  - MoE, fused experts (transformers >= 5: an `experts` module holding 3D weights, called as
+    experts(x, top_k_index, top_k_weights)). A unit's output is obtained by calling that module
+    with the unit as the only choice and weight 1, so the model's own expert code is used
+    (biases, clamped activations, FP8 / MXFP4 storage included).
+    Routers are re-implemented per family (ROUTERS) so that experts can be removed before
+    top-k selection; tests check each rule reproduces the router exactly.
+  - Shared experts (Qwen1.5/2/3.5-MoE `shared_expert` with a sigmoid `shared_expert_gate`,
+    DeepSeek-V2 `shared_experts`): always-on components, kept apart from the routed units
+    (shared_forward / shared_weight / ablate_shared).
   - MoE, nn.ModuleList experts with gate_proj/up_proj/down_proj (or w1/w3/w2),
     and a router that is either such a top-k module or a plain nn.Linear.
   - Dense gated MLP (gate_proj/up_proj/down_proj, e.g. Llama/Qwen/Mistral): the
@@ -42,6 +48,28 @@ def decoder_layers(model: nn.Module) -> nn.ModuleList:
     raise ValueError("Could not find decoder layers on this model.")
 
 
+@dataclass(frozen=True)
+class RouterSpec:
+    rule: str                 # "softmax_topk" | "deepseek_v2" | "topk_softmax"
+    order: str = "lwi"        # output tuple order: l=logits, w=top-k weights, i=top-k indices
+    fp32_linear: bool = False  # logits computed from float32 input and weight
+    force_norm: bool = False  # always renormalise the top-k weights (Mixtral)
+
+
+# Router classes whose selection rule is reproduced exactly (see tests). Removing an expert =
+# setting its logit to -inf before the rule, i.e. deleting its router row.
+ROUTERS = {
+    "OlmoeTopKRouter": RouterSpec("softmax_topk"),
+    "Qwen2MoeTopKRouter": RouterSpec("softmax_topk"),
+    "Qwen3MoeTopKRouter": RouterSpec("softmax_topk"),
+    "Qwen3_5MoeTopKRouter": RouterSpec("softmax_topk", force_norm=True),
+    "MixtralTopKRouter": RouterSpec("softmax_topk", force_norm=True),
+    "DeepseekV2TopkRouter": RouterSpec("deepseek_v2", fp32_linear=True),
+    "GptOssTopKRouter": RouterSpec("topk_softmax"),
+    "GraniteMoeTopKRouter": RouterSpec("topk_softmax", order="iwl"),
+}
+
+
 @dataclass
 class LayerAdapter:
     layer_idx: int
@@ -49,15 +77,21 @@ class LayerAdapter:
     kind: str  # "moe_fused" | "moe_list" | "dense"
     n_units: int
     n_groups: int | None = None  # dense only
+    shared: nn.Module | None = None       # always-on shared expert(s), MoE only
+    shared_gate: nn.Module | None = None  # sigmoid gate of the shared expert (Qwen-MoE), or None
+
+    @property
+    def has_shared(self) -> bool:
+        return self.shared is not None
 
     # ------------------------------------------------------------------ units
     @torch.no_grad()
     def unit_forward(self, u: int, x: torch.Tensor) -> torch.Tensor:
         """Output of unit u for normalized input x [N, H]. Returns [N, H] (input dtype)."""
         if self.kind == "moe_fused":
-            ex = self.mlp.experts
-            gate, up = F.linear(x, ex.gate_up_proj[u]).chunk(2, dim=-1)
-            return F.linear(ex.act_fn(gate) * up, ex.down_proj[u])
+            idx = torch.full((x.shape[0], 1), u, dtype=torch.long, device=x.device)
+            w = torch.ones((x.shape[0], 1), dtype=x.dtype, device=x.device)
+            return self.mlp.experts(x, idx, w).to(x.dtype)
         if self.kind == "moe_list":
             ex = self.mlp.experts[u]
             if hasattr(ex, "gate_proj"):
@@ -95,23 +129,103 @@ class LayerAdapter:
     @property
     def norm_topk_prob(self) -> bool:
         r = self._router()
+        if self.router_spec is not None and self.router_spec.force_norm:
+            return True
         return bool(getattr(r, "norm_topk_prob", getattr(self.mlp, "norm_topk_prob", False)))
+
+    @property
+    def router_spec(self) -> RouterSpec | None:
+        if self.kind == "dense":
+            return None
+        r = self._router()
+        spec = ROUTERS.get(type(r).__name__)
+        if spec is None and type(r) is not nn.Linear:
+            raise NotImplementedError(
+                f"Router {type(r).__name__} is not supported: add its selection rule to ROUTERS and a test.")
+        return spec  # None = plain nn.Linear router (the MoE block applies softmax / top-k itself)
+
+    def _logits(self, h: torch.Tensor) -> torch.Tensor:
+        r = self._router()
+        spec = self.router_spec
+        if spec is not None and spec.fp32_linear:
+            b = getattr(r, "bias", None)
+            return F.linear(h.float(), r.weight.float(), None if b is None else b.float())
+        return F.linear(h, r.weight, getattr(r, "bias", None))
+
+    def _select(self, logits: torch.Tensor):
+        """Apply the router's own top-k rule to (possibly masked) logits -> (top_w, top_i)."""
+        spec = self.router_spec
+        rule = "softmax_topk" if spec is None else spec.rule
+        k = self.top_k
+        if rule == "softmax_topk":
+            probs = torch.softmax(logits, dtype=torch.float, dim=-1)
+            top_w, top_i = torch.topk(probs, k, dim=-1)
+            if self.norm_topk_prob:
+                top_w = top_w / top_w.sum(dim=-1, keepdim=True)
+            return top_w, top_i
+        if rule == "deepseek_v2":
+            r = self._router()
+            scores = logits.float().softmax(dim=-1)
+            if r.topk_method == "group_limited_greedy":
+                E = scores.shape[-1]
+                g = scores.view(-1, r.num_group, E // r.num_group).max(dim=-1).values
+                gi = torch.topk(g, k=r.topk_group, dim=-1, sorted=False)[1]
+                gm = torch.zeros_like(g).scatter_(1, gi, 1)
+                sm = gm.unsqueeze(-1).expand(-1, r.num_group, E // r.num_group).reshape(-1, E)
+                scores = scores.masked_fill(~sm.bool(), 0.0)
+            elif r.topk_method != "greedy":
+                raise NotImplementedError(f"DeepSeek topk_method {r.topk_method}")
+            top_w, top_i = torch.topk(scores, k=k, dim=-1, sorted=False)
+            return top_w * r.routed_scaling_factor, top_i
+        if rule == "topk_softmax":
+            top_v, top_i = torch.topk(logits, k, dim=-1)
+            return torch.softmax(top_v, dim=-1), top_i
+        raise ValueError(rule)
 
     @torch.no_grad()
     def routing(self, x: torch.Tensor):
         """For normalized input x [N, H] return (probs [N, E] float32, topk_idx [N, k], topk_w [N, k]).
 
-        For dense layers every group is always active with weight 1: returns (None, None, None).
+        probs = softmax over all routed experts (the usage measure); the top-k choice and weights
+        follow the model's own router rule. Dense layers: (None, None, None).
         """
         if self.kind == "dense":
             return None, None, None
-        r = self._router()
-        logits = F.linear(x, r.weight, getattr(r, "bias", None))
+        logits = self._logits(x)
         probs = torch.softmax(logits.float(), dim=-1)
-        top_w, top_i = torch.topk(probs, self.top_k, dim=-1)
-        if self.norm_topk_prob:
-            top_w = top_w / top_w.sum(dim=-1, keepdim=True)
-        return probs, top_i, top_w
+        top_w, top_i = self._select(logits)
+        return probs, top_i, top_w.float()
+
+    # ---------------------------------------------------------- shared experts
+    @torch.no_grad()
+    def shared_weight(self, x: torch.Tensor) -> torch.Tensor:
+        """Per-token weight of the shared expert(s) [N] float32: sigmoid gate, or 1 if ungated."""
+        if self.shared_gate is None:
+            return torch.ones(x.shape[0], dtype=torch.float32, device=x.device)
+        return torch.sigmoid(self.shared_gate(x).float()).squeeze(-1)
+
+    @torch.no_grad()
+    def shared_forward(self, x: torch.Tensor, gated: bool = True) -> torch.Tensor:
+        """Output of the shared expert(s) for x [N, H]; gated=True includes the gate, as in the model."""
+        out = self.shared(x)
+        if gated and self.shared_gate is not None:
+            out = torch.sigmoid(self.shared_gate(x)) * out
+        return out
+
+    @contextlib.contextmanager
+    def ablate_shared(self):
+        """Remove the shared expert(s): their contribution to the layer output becomes zero."""
+        state = {"calls": 0}
+
+        def hook(_m, _a, out):
+            state["calls"] += 1
+            return torch.zeros_like(out)
+
+        handle = self.shared.register_forward_hook(hook)
+        try:
+            yield state
+        finally:
+            handle.remove()
 
     # --------------------------------------------------------------- ablation
     @contextlib.contextmanager
@@ -123,10 +237,12 @@ class LayerAdapter:
         had been deleted. Dense: the neuron group's activations are zeroed.
         """
         units = list(units)
+        state = {"calls": 0}  # how often the removal hook ran (0 = the model bypassed it)
         if self.kind == "dense":
             slices = [self._group_slice(u) for u in units]
 
             def pre_hook(_mod, args):
+                state["calls"] += 1
                 h = args[0].clone()
                 for sl in slices:
                     h[..., sl] = 0
@@ -138,24 +254,26 @@ class LayerAdapter:
             adapter = self
 
             def hook(mod, args, output):
+                state["calls"] += 1
                 if isinstance(output, torch.Tensor):  # plain Linear router: mask logits
                     out = output.clone()
                     out[..., units] = float("-inf")
                     return out
-                if isinstance(output, tuple) and len(output) == 3:  # (logits, scores, indices)
+                spec = adapter.router_spec
+                if isinstance(output, tuple) and len(output) == 3 and spec is not None:
+                    got = dict(zip(spec.order, output))
                     h = args[0].reshape(-1, router.weight.shape[1])
-                    logits = F.linear(h, router.weight, getattr(router, "bias", None))
+                    logits = adapter._logits(h)
                     logits[:, units] = float("-inf")
-                    probs = torch.softmax(logits, dtype=torch.float, dim=-1)
-                    top_w, top_i = torch.topk(probs, adapter.top_k, dim=-1)
-                    if adapter.norm_topk_prob:
-                        top_w = top_w / top_w.sum(dim=-1, keepdim=True)
-                    return logits, top_w.to(logits.dtype), top_i
-                raise TypeError(f"Unsupported router output type {type(output)}; extend LayerAdapter.ablate.")
+                    top_w, top_i = adapter._select(logits)
+                    new = {"l": logits.to(got["l"].dtype), "w": top_w.to(got["w"].dtype),
+                           "i": top_i.to(got["i"].dtype)}
+                    return tuple(new[c] for c in spec.order)
+                raise TypeError(f"Unsupported router output {type(output)}; extend LayerAdapter.ablate.")
 
             handle = router.register_forward_hook(hook)
         try:
-            yield
+            yield state
         finally:
             handle.remove()
 
@@ -170,10 +288,15 @@ def make_adapters(model: nn.Module, dense_groups: int = 64) -> list[LayerAdapter
         if mlp is None:
             raise ValueError(f"Layer {i} has no mlp / block_sparse_moe module.")
         experts = getattr(mlp, "experts", None)
+        shared = getattr(mlp, "shared_expert", None)
+        if shared is None:
+            shared = getattr(mlp, "shared_experts", None)
+        sgate = getattr(mlp, "shared_expert_gate", None)
         if experts is not None and hasattr(experts, "gate_up_proj"):
-            adapters.append(LayerAdapter(i, mlp, "moe_fused", int(experts.gate_up_proj.shape[0])))
+            n = int(getattr(experts, "num_experts", experts.gate_up_proj.shape[0]))
+            adapters.append(LayerAdapter(i, mlp, "moe_fused", n, shared=shared, shared_gate=sgate))
         elif experts is not None and isinstance(experts, nn.ModuleList):
-            adapters.append(LayerAdapter(i, mlp, "moe_list", len(experts)))
+            adapters.append(LayerAdapter(i, mlp, "moe_list", len(experts), shared=shared, shared_gate=sgate))
         elif hasattr(mlp, "gate_proj") and hasattr(mlp, "down_proj"):
             inter = mlp.down_proj.weight.shape[1]
             if inter < dense_groups:
