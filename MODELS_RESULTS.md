@@ -214,7 +214,53 @@ What this shows:
 
 These results cannot tell these explanations apart.
 
+### Head-to-head: `forced_norm` alone against routing alone
+
+M1 and M2 ask whether `forced_norm` adds anything *on top of* routing. This check asks a different
+question: on its own, does it predict the pruning fingerprint as well as routing does on its own? It was
+not pre-registered and was run after the M2 results. It uses existing result files only.
+
+**Method.** `scripts/run_head_to_head.py`, on all 36 layers: the 16 OLMoE sweep layers plus the 5 layers
+of each other model.
+- Each predictor gets its raw score, as in the main analysis: the mean over experts of the Spearman
+  correlation across categories, against the pooled fingerprint. The scores equal the saved analyses'
+  raw `score_pooled` exactly (largest difference 0).
+- The comparison is paired by expert: `forced_norm` against `usage`, and against `share`.
+- p values come from a two-sided sign-flip test over experts with 2000 permutations, per layer, with no
+  correction across layers.
+
+Full table: `results/head_to_head.md`.
+
+| Model | Layers | `forced_norm` | usage | share | `routed_contribution` | `forced_norm` significantly better than both | …significantly worse than both |
+|---|---|---|---|---|---|---|---|
+| OLMoE | 16 | +0.553 | +0.679 | +0.655 | +0.665 | 0 | 6 |
+| Qwen1.5 | 5 | +0.426 | +0.392 | +0.432 | +0.525 | 1 (layer 6) | 0 |
+| DeepSeek-V2-Lite | 5 | +0.473 | +0.560 | +0.522 | +0.629 | 0 | 2 |
+| gpt-oss | 5 | +0.335 | +0.647 | +0.700 | +0.640 | 0 | 4 |
+| Qwen3 | 5 | +0.269 | +0.504 | +0.558 | +0.497 | 0 | 5 |
+
+**Results.**
+- **Routing alone predicts the fingerprint better than `forced_norm` alone in 4 of 5 models.** Qwen1.5
+  is a tie.
+- Across the 36 layers, `forced_norm` is significantly better than both routing measures in 1 layer
+  and significantly worse than both in 17.
+- **`forced_norm` is weakest in the last layer:** OLMoE layer 15 scores −0.13 and gpt-oss layer 23
+  scores −0.05, while routing scores about 0.65 there.
+- `routed_contribution` (usage × routed output norm) is the best predictor in Qwen1.5 and
+  DeepSeek-V2-Lite. In the other three models it is close to routing alone. It is built mostly from
+  routing.
+
+**What this means.**
+- The router's own statistics are the better and cheaper guide to which expert carries which category.
+- `forced_norm` carries a modest extra part that routing does not, in OLMoE, Qwen1.5 and
+  DeepSeek-V2-Lite (M1). That is a complement to routing, not a replacement for it.
+- Per-layer p values are not corrected for the 36 layers. The direction is consistent enough that a
+  correction would not change the conclusion.
+
 ## Not done
 
-- The OLMoE layer 8 FP8-vs-bf16 check, now more useful because of the M2 failure.
+- The OLMoE FP8-vs-bf16 check (`PREREG_FP8.md`, layers 4, 8, 12): pre-registered and set up, not yet
+  run.
+- A downstream pruning test: prune experts chosen by `forced_norm` against experts chosen by routing,
+  and compare per-category accuracy.
 - Qwen3.5, Granite and OLMoE-0125.
