@@ -6,6 +6,7 @@
 #   bash scripts/run_models.sh dsv2lite    # DeepSeek-V2-Lite       (~1-1.5 h)
 #   bash scripts/run_models.sh gptoss      # gpt-oss-20b, dequantised to bf16 (~1 h)
 #   bash scripts/run_models.sh qwen3       # Qwen3-30B-A3B, official FP8 (~2.5-3 h)
+#   bash scripts/run_models.sh olmoefp8    # OLMoE quantised to FP8 on load, layers 4 8 12 (~25 min)
 #   SMOKE_ONLY=1 bash scripts/run_models.sh qwen15   # only the smoke test
 #   PROFILES=results/<run>_profiles bash scripts/run_models.sh gptoss   # reuse finished profiles,
 #                                                                      # run only the ablations
@@ -22,7 +23,9 @@ case "${1:-}" in
   dsv2lite) MODEL=deepseek-ai/DeepSeek-V2-Lite; LAYERS="1 7 13 20 26"; QUANT=none; BS=8 ;;
   gptoss)   MODEL=openai/gpt-oss-20b;           LAYERS="0 6 12 18 23"; QUANT=none; BS=2 ;;
   qwen3)    MODEL=Qwen/Qwen3-30B-A3B-FP8;       LAYERS="0 12 24 36 47"; QUANT=none; BS=4 ;;
-  *) echo "usage: $0 qwen15|dsv2lite|gptoss|qwen3"; exit 2 ;;
+  # PREREG_FP8.md: OLMoE quantised to FP8 on load, against the bf16 sweep (same questions, batch 8).
+  olmoefp8) MODEL=allenai/OLMoE-1B-7B-0924;     LAYERS="4 8 12";        QUANT=fp8;  BS=8 ;;
+  *) echo "usage: $0 qwen15|dsv2lite|gptoss|qwen3|olmoefp8"; exit 2 ;;
 esac
 
 # The OLMoE sweep's exclusions: seed 6 then yields exactly the sweep's questions.
@@ -37,7 +40,8 @@ if [ -n "${PROFILES:-}" ]; then
   echo "== reusing profiles in $PROFILES"
 else
 echo "== smoke $MODEL"
-python scripts/smoke_model.py --model "$MODEL" --quant "$QUANT" --layers "${LS[0]}" "${LS[2]}" "${LS[4]}" 2>&1 | tee "$LOG/smoke_$1.log"
+N=${#LS[@]}   # smoke-test the first, middle and last layer
+python scripts/smoke_model.py --model "$MODEL" --quant "$QUANT" --layers "${LS[0]}" "${LS[$((N / 2))]}" "${LS[$((N - 1))]}" 2>&1 | tee "$LOG/smoke_$1.log"
 [ "${SMOKE_ONLY:-0}" = 1 ] && exit 0
 
 echo "== profiles $MODEL layers $LAYERS"

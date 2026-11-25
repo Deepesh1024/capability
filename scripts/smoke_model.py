@@ -88,7 +88,11 @@ def main():
             line = (f"layer {li}: experts={ad.n_units} top_k={ad.top_k} shared={ad.has_shared} | "
                     f"same choice as router: {same} | reconstruction rel. error {rel:.1e} | "
                     f"remove expert {u0}: hook calls {st['calls']}, max logit change {moved:.3f}")
+            dts = sorted({str(q.dtype).replace("torch.", "") for q in ad.mlp.parameters()})
+            line += f" | weight dtypes {','.join(dts)}"
             ok = same and rel < 2e-2 and st["calls"] > 0 and moved > 0
+            if a.quant == "fp8":
+                ok = ok and any("float8" in d for d in dts)   # the experts really are FP8
             if ad.has_shared:
                 with ad.ablate_shared() as ss:
                     sh = model(**enc).logits.float()
