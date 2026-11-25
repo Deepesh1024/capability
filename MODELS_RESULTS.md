@@ -1,59 +1,106 @@
-# Results beyond OLMoE: Qwen1.5-MoE and DeepSeek-V2-Lite (pre-registered in PREREG_MODELS.md)
+# Results beyond OLMoE: Qwen1.5-MoE, DeepSeek-V2-Lite, gpt-oss-20b, and Qwen3-30B-A3B (pre-registered in PREREG_MODELS.md)
 
 Pre-registration: `PREREG_MODELS.md`, committed in `d278b57` (2026-11-24 12:51 +0530) and pushed
-before the runs started (13:12). Runs on one L40S. Both smoke tests printed `ALL OK`
+before the runs started (13:12). Runs on one L40S. All smoke tests printed `ALL OK`
 (`results/logs/smoke_*.log`):
 - each layer chose the same experts as the model's router;
 - reconstruction error was ≤ 2.8e-3;
-- removing an expert and removing the shared expert both fired their hooks and changed the output.
+- removing an expert (and the shared expert, where there is one) fired its hook and changed the output.
+
+gpt-oss and Qwen3 ran after two code changes, both committed before their runs:
+- `93d2a18` (18:17) keeps pre-quantised models fully on the GPU;
+- `ba9f46b` (19:57) sets the batch size per model.
+
+The gpt-oss profiles ran at batch 8 and its pruning runs at batch 2, after batch 8 ran out of memory
+(the failed folder `results/20261124T125316_ablation_L0` is not used). Batch size changes results only
+at floating-point noise level: padding is masked and halves are assigned by question.
 
 | Key | Model | Router | Experts | Shared | Layers |
 |---|---|---|---|---|---|
 | qwen15 | Qwen/Qwen1.5-MoE-A2.7B, bf16 | softmax → top-4 | 60 | 1, sigmoid-gated | 0, 6, 12, 18, 23 |
 | dsv2lite | deepseek-ai/DeepSeek-V2-Lite, bf16 | softmax → top-6 (greedy) × scaling | 64 | 2, always on (removed together) | 1, 7, 13, 20, 26 |
+| gptoss | openai/gpt-oss-20b, MXFP4 dequantised to bf16 | top-4 logits → softmax | 32 | none | 0, 6, 12, 18, 23 |
+| qwen3 | Qwen/Qwen3-30B-A3B-FP8, official fine-grained FP8 | softmax → top-8, renormalised | 128 | none | 0, 12, 24, 36, 47 |
 
 **Questions.** Profiles use probe seed 0 with 640 items. Pruning fingerprints use probe seed 6 with 640
 items, which are the same questions as the OLMoE sweep's pruning runs (by design). Profile and pruning
-questions share no item. Each layer removes every routed expert one at a time, plus the shared expert(s),
-and records two disjoint halves.
+questions share no item. Each layer removes every routed expert one at a time, plus the shared expert(s)
+where applicable, and records two disjoint halves.
 
 **Analysis.** `run_validate_ablation.py --row-normalize --primary-layers <5 layers>
 --primary-predictors forced_norm`, 2000 expert permutations, per model. `run_shared_analysis.py`
-on the same layers. Full tables:
-- `results/models_qwen15.md`, `results/models_dsv2lite.md`;
+on qwen15 and dsv2lite. Full tables:
+- `results/models_qwen15.md`, `results/models_dsv2lite.md`, `results/models_gptoss.md`, `results/models_qwen3.md`;
 - `results/models_shared_qwen15.md`, `results/models_shared_dsv2lite.md`.
 
 ## Pre-registered hypotheses
 
-| Hypothesis | qwen15 | dsv2lite |
-|---|---|---|
-| **M1 (primary)**: `forced_norm` beyond routing, Holm p < 0.05, in ≥ 4 of 5 layers | **Supported, 5 / 5** | **Supported, 5 / 5** |
-| **S1**: shared expert's spread below the median routed expert's, ≥ 4 of 5 layers | **Supported, 5 / 5** | **Supported, 5 / 5** |
-| **S2**: removing the shared expert costs more than removing any single routed expert, ≥ 4 of 5 layers | **Supported, 4 / 5** (fails at layer 6: 0.97×) | **Supported, 4 / 5** (fails at layer 1: 0.88×) |
-| M2 (gpt-oss-20b, Qwen3-30B-A3B) | not run yet | |
+| Hypothesis | qwen15 | dsv2lite | gptoss | qwen3 |
+|---|---|---|---|---|
+| **M1 (primary)**: `forced_norm` beyond routing, Holm p < 0.05, in ≥ 4 of 5 layers | **Supported, 5 / 5** | **Supported, 5 / 5** | — | — |
+| **S1**: shared expert's spread below the median routed expert's, ≥ 4 of 5 layers | **Supported, 5 / 5** | **Supported, 5 / 5** | — | — |
+| **S2**: removing the shared expert costs more than removing any single routed expert, ≥ 4 of 5 layers | **Supported, 4 / 5** (fails L6: 0.97×) | **Supported, 4 / 5** (fails L1: 0.88×) | — | — |
+| **M2 (secondary)**: `forced_norm` beyond routing, Holm p < 0.05, in ≥ 4 of 5 layers | — | — | **Not supported, 0 / 5** | **Not supported, 0 / 5** |
 
 Holm p is 0.0025 in all 10 M1 tests. That is the smallest value possible: 5 tests × the permutation floor of 1/2000.
+For M2, neither gptoss nor qwen3 reaches Holm p < 0.05 for `forced_norm` in any layer. Beyond routing,
+`forced_norm` is near zero in Qwen3 (−0.04 to +0.08). In gpt-oss it has mixed signs (−0.11 to +0.12),
+and it is negative in 3 of 5 layers. p values are two-sided.
 
-## M1 per layer
+**So the OLMoE result holds in Qwen1.5 and DeepSeek-V2-Lite but does not generalise to gpt-oss-20b
+or Qwen3-30B-A3B.** As pre-registered, this is reported as a failure to generalise.
+
+Both M2 analyses were rerun independently from the copied result files. The outputs
+(`results/m2_gptoss.md`, `results/m2_qwen3.md`) are identical to `results/models_gptoss.md` and
+`results/models_qwen3.md`.
+
+## M1 & M2 per layer
 
 The routing / bound column gives the share of the √(split-half) bound that routing alone reaches.
 
-| Model | Layer | Split-half | Routing / bound | Room beyond routing | `forced_norm` raw | `forced_norm` beyond routing |
-|---|---|---|---|---|---|---|
-| qwen15 | 0 | +0.140 | 33% | +0.114 (p 0.008) | +0.200 | +0.204 |
-| qwen15 | 6 | +0.383 | 73% | +0.224 (p 0.002) | +0.511 | +0.329 |
-| qwen15 | 12 | +0.375 | 72% | +0.207 (p 0.002) | +0.379 | +0.251 |
-| qwen15 | 18 | +0.315 | 69% | +0.236 (p 0.002) | +0.361 | +0.335 |
-| qwen15 | 23 | +0.427 | 63% | +0.275 (p 0.002) | +0.313 | +0.314 |
-| dsv2lite | 1 | +0.382 | 66% | +0.264 (p 0.002) | +0.386 | +0.262 |
-| dsv2lite | 7 | +0.384 | 83% | +0.213 (p 0.002) | +0.511 | +0.287 |
-| dsv2lite | 13 | +0.379 | 79% | +0.277 (p 0.002) | +0.420 | +0.266 |
-| dsv2lite | 20 | +0.482 | 71% | +0.334 (p 0.002) | +0.296 | +0.324 |
-| dsv2lite | 26 | +0.382 | 75% | +0.221 (p 0.002) | +0.320 | +0.199 |
+| Model | Layer | Split-half | Routing / bound | Room beyond routing | `forced_norm` raw | `forced_norm` beyond routing | p (perm) | Holm p |
+|---|---|---|---|---|---|---|---|---|
+| qwen15 | 0 | +0.140 | 33% | +0.114 (p 0.008) | +0.200 | +0.204 | 0.0005 | 0.0025 |
+| qwen15 | 6 | +0.383 | 73% | +0.224 (p 0.002) | +0.511 | +0.329 | 0.0005 | 0.0025 |
+| qwen15 | 12 | +0.375 | 72% | +0.207 (p 0.002) | +0.379 | +0.251 | 0.0005 | 0.0025 |
+| qwen15 | 18 | +0.315 | 69% | +0.236 (p 0.002) | +0.361 | +0.335 | 0.0005 | 0.0025 |
+| qwen15 | 23 | +0.427 | 63% | +0.275 (p 0.002) | +0.313 | +0.314 | 0.0005 | 0.0025 |
+| dsv2lite | 1 | +0.382 | 66% | +0.264 (p 0.002) | +0.386 | +0.262 | 0.0005 | 0.0025 |
+| dsv2lite | 7 | +0.384 | 83% | +0.213 (p 0.002) | +0.511 | +0.287 | 0.0005 | 0.0025 |
+| dsv2lite | 13 | +0.379 | 79% | +0.277 (p 0.002) | +0.420 | +0.266 | 0.0005 | 0.0025 |
+| dsv2lite | 20 | +0.482 | 71% | +0.334 (p 0.002) | +0.296 | +0.324 | 0.0005 | 0.0025 |
+| dsv2lite | 26 | +0.382 | 75% | +0.221 (p 0.002) | +0.320 | +0.199 | 0.0005 | 0.0025 |
+| gptoss | 0 | +0.231 | 67% | +0.122 (p 0.056) | +0.289 | +0.121 | 0.1109 | 0.2219 |
+| gptoss | 6 | +0.527 | 95% | +0.087 (p 0.152) | +0.396 | -0.114 | 0.0280 | 0.1399 |
+| gptoss | 12 | +0.684 | 85% | +0.168 (p 0.004) | +0.526 | -0.069 | 0.0620 | 0.1859 |
+| gptoss | 18 | +0.544 | 95% | +0.045 (p 0.477) | +0.257 | +0.074 | 0.0330 | 0.1399 |
+| gptoss | 23 | +0.474 | 95% | +0.056 (p 0.381) | -0.084 | -0.070 | 0.6822 | 0.6822 |
+| qwen3 | 0 | +0.255 | 59% | +0.222 (p 0.002) | +0.170 | -0.008 | 0.7126 | 1.0000 |
+| qwen3 | 12 | +0.420 | 83% | +0.204 (p 0.002) | +0.324 | -0.000 | 0.9770 | 1.0000 |
+| qwen3 | 24 | +0.411 | 90% | +0.146 (p 0.002) | +0.289 | +0.001 | 0.6507 | 1.0000 |
+| qwen3 | 36 | +0.427 | 90% | +0.159 (p 0.002) | +0.198 | -0.039 | 0.6117 | 1.0000 |
+| qwen3 | 47 | +0.443 | 59% | +0.313 (p 0.002) | +0.146 | +0.077 | 0.0335 | 0.1674 |
 
-**Descriptive (no threshold).** Routing reaches 33–83% of the bound here, against 68–99% on OLMoE.
-More of the fingerprint lies beyond routing in these two models. Qwen1.5 layer 0 has a weak fingerprint
-(split-half +0.14). Its routing / bound figure is therefore imprecise, although M1 still passes there.
+**Descriptive (no threshold).** The share of the bound that routing reaches:
+
+| Model | Routing / bound | Lowest layers |
+|---|---|---|
+| OLMoE (`SWEEP_RESULTS.md`) | 68–99% | layer 0 (68%), layer 1 (74%), layer 15 (79%) |
+| Qwen1.5, DeepSeek-V2-Lite | 33–83% | |
+| gpt-oss middle and last layers | 85–95% | |
+| Qwen3 middle layers | 83–90% | |
+| gpt-oss layer 0, Qwen3 layers 0 and 47 | 59–67% | |
+
+The first and last layers are lower again, as on OLMoE.
+
+The two failures differ:
+- **gpt-oss: little left to explain.** Room beyond routing is significant only in layer 12
+  (p 0.004). In layers 6, 18 and 23, routing reaches 95% of the bound. gpt-oss has 32 experts per
+  layer, so these tests also have the least power.
+- **Qwen3: something is left, but `forced_norm` does not find it.** Room beyond routing is
+  significant in all 5 layers (+0.15 to +0.31, p 0.002), and it is largest in layers 0 and 47. None of
+  the profile predictors capture it in layers 12–36 (all |score| ≤ 0.04). This part of Qwen3's
+  fingerprint is reliable but is not explained by routing or by any measure we have.
 
 ## Shared experts per layer
 
@@ -99,11 +146,32 @@ importance.
 - In qwen15, `forced_norm` is stronger than each of them in 3 of 5 layers.
 - The uniqueness measures are negative or near zero, matching OLMoE.
 
+**Other predictors on gpt-oss-20b and Qwen3-30B-A3B** (beyond routing):
+There are 50 tests here: 5 predictors × 5 layers × 2 models. No correction is applied, so about 2–3
+of them would reach p < 0.05 by chance.
+- Two results would survive a Bonferroni correction over the 50 tests (p ≤ 0.001):
+  - `uniqueness_dir` in Qwen3 layer 47 (+0.108, p 0.0005);
+  - `uniqueness_rw` in gpt-oss layer 6 (+0.142, p 0.0010).
+- Nominal results (p < 0.05, not corrected):
+  - gpt-oss layer 6: `uniqueness_dir` +0.133;
+  - gpt-oss layer 23: `uniqueness_rw` +0.139, `rw_norm` −0.135, `routed_contribution` −0.138;
+  - Qwen3 layer 0: `rw_norm` +0.075.
+- In Qwen1.5, DeepSeek-V2-Lite and OLMoE, uniqueness was negative or near zero. A positive uniqueness
+  effect in single layers of two models is a lead for a new pre-registered test, not a finding.
+- `routed_contribution` and `rw_norm`, which were strong in Qwen1.5 and DeepSeek-V2-Lite, are near zero
+  in Qwen3 layers 12–36. They are mixed in gpt-oss.
+
 `forced_norm` was pre-registered and is the only one tested with Holm. The others are reported as
 they came.
 
+**Possible reasons for the M2 failure (untested).**
+- Both failing models are quantised (Qwen3 FP8, gpt-oss MXFP4 dequantised), and the three passing ones
+  are bf16. The pre-registered OLMoE FP8-vs-bf16 check would show whether FP8 alone removes the
+  `forced_norm` signal.
+- The failing models are also newer and larger, with more experts (Qwen3) or fewer (gpt-oss).
+- These results cannot tell these explanations apart.
+
 ## Not done
 
-- M2: gpt-oss-20b and Qwen3-30B-A3B-FP8.
-- The OLMoE layer 8 FP8-vs-bf16 check.
+- The OLMoE layer 8 FP8-vs-bf16 check, now more useful because of the M2 failure.
 - Qwen3.5, Granite and OLMoE-0125.
