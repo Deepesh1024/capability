@@ -164,12 +164,55 @@ of them would reach p < 0.05 by chance.
 `forced_norm` was pre-registered and is the only one tested with Holm. The others are reported as
 they came.
 
-**Possible reasons for the M2 failure (untested).**
-- Both failing models are quantised (Qwen3 FP8, gpt-oss MXFP4 dequantised), and the three passing ones
-  are bf16. The pre-registered OLMoE FP8-vs-bf16 check would show whether FP8 alone removes the
-  `forced_norm` signal.
-- The failing models are also newer and larger, with more experts (Qwen3) or fewer (gpt-oss).
-- These results cannot tell these explanations apart.
+### Why did M2 fail? A check of `forced_norm` itself
+
+This check was run after the M2 results were known, using only data that already existed (no new GPU
+runs). It asks whether `forced_norm` is measured badly in gpt-oss and Qwen3, or whether it is measured
+well but does not match the damage.
+
+It uses `scripts/run_forced_norm_check.py`, with the same scoring as the main analysis (row-normalised,
+per-category z-scores, mean Spearman over experts). The full table is in `results/forced_norm_check.md`.
+Columns:
+- **Reliability:** the `forced_norm` profile from profile half 0 scored against half 1.
+- **Beyond routing:** the same after removing the five routing controls. This is how reliable
+  `forced_norm`'s non-routing part is.
+- **Overlap with usage:** `forced_norm` scored against usage, i.e. how much it copies routing.
+- **Room beyond routing** and **`forced_norm` beyond routing** come from each model's analysis.
+
+OLMoE uses layers 1, 4, 7, 9 and 11, the sweep layers whose profiles are on this machine.
+
+| Model | Reliability | Beyond routing | Overlap with usage | Room beyond routing | `forced_norm` beyond routing |
+|---|---|---|---|---|---|
+| OLMoE (passes) | 0.51–0.66 | 0.24–0.38 | 0.53–0.73 | 0.04–0.23 | +0.10 to +0.28 |
+| Qwen1.5 (passes) | 0.52–0.73 | 0.48–0.68 | −0.07–0.32 | 0.11–0.28 | +0.20 to +0.34 |
+| DeepSeek-V2-Lite (passes) | 0.62–0.74 | 0.46–0.67 | 0.25–0.60 | 0.21–0.33 | +0.20 to +0.32 |
+| gpt-oss (fails) | 0.58–0.72 | 0.37–0.68 | −0.19–0.73 | 0.05–0.17 | −0.11 to +0.12 |
+| Qwen3 (fails) | 0.51–0.66 | 0.35–0.65 | 0.17–0.53 | 0.15–0.31 | −0.04 to +0.08 |
+
+What this shows:
+- **`forced_norm` is not measured badly in the failing models.** Its reliability, and the reliability
+  of its non-routing part, are in the same range as in the passing models. FP8 and MXFP4 did not make
+  the profile noisy.
+- **`forced_norm` is not just a copy of routing there.** Its overlap with usage in gpt-oss and Qwen3 is
+  no higher than in OLMoE, where it passes.
+- **gpt-oss: little to predict.** Room beyond routing is small (0.05–0.17) and is significant only in
+  layer 12. With 32 experts, the test has the least power of all models.
+- **Qwen3: a real mismatch.** Both the damage and `forced_norm` have reliable non-routing structure,
+  but the two do not line up. In Qwen3, how strongly an expert responds to a category does not tell
+  what the model loses when it is removed.
+
+**Possible reasons (untested).**
+- **Substitution:** Qwen3 has 128 experts with 8 active per token. When one expert is removed, a similar
+  expert may take over, so the damage would depend on whether a substitute exists rather than on the
+  removed expert's strength. The uniqueness measures were meant to capture this, but they add signal
+  only in layer 47.
+- **Quantisation:** both failing models are quantised and the three passing ones are bf16. The check
+  above shows that quantisation did not make `forced_norm` noisy. It could still change the damage
+  side. The pre-registered OLMoE FP8-vs-bf16 check tests this directly.
+- **Model generation and size:** the failing models are newer and larger, with more experts (Qwen3) or
+  fewer (gpt-oss).
+
+These results cannot tell these explanations apart.
 
 ## Not done
 
