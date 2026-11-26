@@ -121,6 +121,57 @@ spread. The gate is the mean sigmoid gate of the shared expert (DeepSeek's share
 | dsv2lite | 20 | 4.4× | 0.158 | 0.172 | 44% | +0.49 | 1.00 |
 | dsv2lite | 26 | 13.4× | 0.336 | 0.414 | 28% | +0.66 | 1.00 |
 
+## FP8 check on OLMoE (pre-registered in `PREREG_FP8.md`)
+
+**Why.** Both models that failed M2 are quantised, and the three that pass are bf16. This check asks
+whether FP8 weights on their own remove the `forced_norm` signal, in a model where it is known to exist.
+
+**Timing.** `PREREG_FP8.md` was committed in `b61b10f` (2026-11-25 22:47 +0530) and pushed. The run
+started at 22:55 (17:25 UTC). The pre-registration was written after the M2 results were known.
+
+**Run.**
+- Model: `allenai/OLMoE-1B-7B-0924`, quantised to FP8 on load, layers 4, 8 and 12. Batch 8,
+  transformers 5.22.1.
+- The questions are identical to the bf16 sweep's (same probe manifests).
+- The smoke test printed `ALL OK` and reported `float8_e4m3fn` expert weights in every tested layer.
+- Folders:
+  - profiles: `results/20261125T172551_profiles`;
+  - pruning runs: `results/20261125T172814_ablation_L4`, `results/20261125T173253_ablation_L8`,
+    `results/20261125T173731_ablation_L12`.
+- Analysis: `results/fp8_olmoe_fp8.md`, `results/fp8_olmoe_bf16.md` and `results/fp8_compare.md`.
+
+| Layer | `forced_norm` beyond routing, bf16 | …FP8 | Holm p (bf16 / FP8) | Routing / bound (bf16 / FP8) | Room beyond routing (bf16 / FP8) |
+|---|---|---|---|---|---|
+| 4 | +0.136 | +0.143 | 0.0015 / 0.0015 | 98% / 88% | +0.043 (p 0.317) / +0.212 (p 0.002) |
+| 8 | +0.183 | +0.224 | 0.0015 / 0.0015 | 90% / 83% | +0.153 (p 0.002) / +0.302 (p 0.002) |
+| 12 | +0.218 | +0.255 | 0.0015 / 0.0015 | 85% / 84% | +0.136 (p 0.004) / +0.178 (p 0.002) |
+
+**F1 holds, 3 / 3 layers.** `forced_norm` stays positive beyond routing under FP8, with Holm p =
+0.0015 in every layer. That is the smallest value possible: 3 tests × the permutation floor. The bf16
+reference also passes 3 / 3, so the test is informative. **FP8 weights alone do not remove the signal in
+OLMoE.** As pre-registered, quantisation to FP8 therefore does not explain the Qwen3 failure on its own.
+
+**Descriptive** (`run_quant_compare.py`; both precisions see the same questions, so no change would give
+agreements near 1):
+
+| Layer | Damage pattern agreement, FP8 vs bf16 | bf16 split-half | Total damage, FP8 / bf16 | `forced_norm` agreement |
+|---|---|---|---|---|
+| 4 | +0.876 | +0.393 | 1.96× | +0.992 |
+| 8 | +0.876 | +0.398 | 1.43× | +0.992 |
+| 12 | +0.956 | +0.509 | 1.30× | +0.995 |
+
+- The `forced_norm` profile is almost unchanged by FP8 (agreement 0.99).
+- The damage pattern changes a little (0.88–0.96). That is far less than switching to the other half
+  of the questions (split-half 0.39–0.51).
+- Removing an expert costs more in total under FP8, 1.3–2.0× the bf16 damage.
+- Under FP8, routing explains a somewhat smaller share of the pattern, and `forced_norm` scores
+  slightly higher beyond routing in every layer. This is not tested.
+
+**Limits, as pre-registered.**
+- One model and three layers.
+- On-load FP8 is close to, but not the same as, Qwen3's released FP8 checkpoint.
+- MXFP4 (gpt-oss) is not tested.
+
 ## Exploratory (not pre-registered)
 
 **Is S1 just noise?** Routed experts do much less damage than the shared expert, so their profiles are
@@ -201,18 +252,20 @@ What this shows:
   but the two do not line up. In Qwen3, how strongly an expert responds to a category does not tell
   what the model loses when it is removed.
 
-**Possible reasons (untested).**
+**Possible reasons (only quantisation has been tested).**
 - **Substitution:** Qwen3 has 128 experts with 8 active per token. When one expert is removed, a similar
   expert may take over, so the damage would depend on whether a substitute exists rather than on the
   removed expert's strength. The uniqueness measures were meant to capture this, but they add signal
   only in layer 47.
-- **Quantisation:** both failing models are quantised and the three passing ones are bf16. The check
-  above shows that quantisation did not make `forced_norm` noisy. It could still change the damage
-  side. The pre-registered OLMoE FP8-vs-bf16 check tests this directly.
+- **Quantisation, now unlikely for FP8:** both failing models are quantised and the three passing ones
+  are bf16. The pre-registered FP8 check above shows that FP8 weights alone keep the signal in OLMoE
+  (F1, 3 / 3 layers). MXFP4 (gpt-oss) is still untested, but gpt-oss had little room beyond routing to
+  begin with.
 - **Model generation and size:** the failing models are newer and larger, with more experts (Qwen3) or
   fewer (gpt-oss).
 
-These results cannot tell these explanations apart.
+With FP8 ruled out on its own, substitution and model generation remain. These results cannot tell them
+apart.
 
 ### Head-to-head: `forced_norm` alone against routing alone
 
@@ -259,8 +312,7 @@ Full table: `results/head_to_head.md`.
 
 ## Not done
 
-- The OLMoE FP8-vs-bf16 check (`PREREG_FP8.md`, layers 4, 8, 12): pre-registered and set up, not yet
-  run.
+- An MXFP4 check: the FP8 check does not cover gpt-oss's format.
 - A downstream pruning test: prune experts chosen by `forced_norm` against experts chosen by routing,
   and compare per-category accuracy.
 - Qwen3.5, Granite and OLMoE-0125.
