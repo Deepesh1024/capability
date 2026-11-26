@@ -178,3 +178,137 @@ def ablation_damage(model, adapter: LayerAdapter, batch_iter, n_axes, units=None
         res.update({"shared_kl": skl.sum(0) / tot, "shared_dce": sdce.sum(0) / tot,
                     "shared_kl_halves": skl / safe, "shared_dce_halves": sdce / safe})
     return res
+
+
+# ----------------------------------------------------------------------------- substitution
+@torch.no_grad()
+def removal_deltas(ad: LayerAdapter, x: torch.Tensor, O: torch.Tensor | None = None):
+    """Local effect of removing each routed expert, with the router re-choosing (substitution).
+
+    For normalized MoE input x [N, H] and each routed expert e, on the tokens whose top-k contains e,
+    yields (e, rows [n], delta [n, H], drop [n, H]) in float32:
+      delta = block output without e - block output with e (router re-chooses among the rest and
+              re-normalises, exactly as LayerAdapter.ablate does in the live model);
+      drop  = -w_e * E_e(x): the contribution that is lost if nothing takes over.
+    The shared expert(s) are not affected by removing a routed expert, so they cancel.
+    O: optional precomputed unit outputs [E, N, H] (float32).
+    """
+    logits = ad._logits(x)
+    top_w, top_i = ad._select(logits)
+    top_w = top_w.float()
+    if O is None:
+        O = torch.stack([ad.unit_forward(u, x).float() for u in range(ad.n_units)])
+    N, E = logits.shape
+    W_old = torch.zeros(N, E, dtype=torch.float32, device=x.device).scatter_(1, top_i, top_w)
+    for e in range(ad.n_units):
+        lg = logits.clone()
+        lg[:, e] = float("-inf")
+        new_w, new_i = ad._select(lg)
+        dW = torch.zeros_like(W_old).scatter_(1, new_i, new_w.float()) - W_old   # [N, E]
+        # affected tokens: e was chosen, the chosen set changed (group-limited routing), or the weights
+        # moved (routers without top-k renormalisation give every token's experts e's lost probability)
+        rows = (dW != 0).any(1).nonzero(as_tuple=True)[0]
+        if len(rows) == 0:
+            continue
+        d = dW[rows]
+        cols = (d != 0).any(0).nonzero(as_tuple=True)[0]
+        delta = torch.einsum("nc,cnh->nh", d[:, cols], O[cols][:, rows])
+        yield e, rows, delta, -W_old[rows, e, None] * O[e, rows]
+
+
+class _SubstState:
+    KEYS = ("removal_sq", "removal_norm", "drop_sq", "drop_norm")
+
+    def __init__(self, adapters, layers, n_axes, max_check_error):
+        self.adapters, self.layers, self.A = adapters, layers, n_axes
+        self.max_check_error = max_check_error
+        self.acc: dict[int, dict[str, torch.Tensor]] = {}
+        self.tokens = torch.zeros(2, n_axes, dtype=torch.float64)
+        self.check: dict[int, float] = {}   # layer -> max relative error of delta against the live block
+        self.axis = self.valid = self.half = None
+        self.busy = False                    # the check calls the block, whose input hook calls us
+
+    @torch.no_grad()
+    def __call__(self, li, x):
+        ad: LayerAdapter = self.adapters[li]
+        if ad.kind == "dense" or self.busy:
+            return
+        if li not in self.acc:
+            self.acc[li] = {k: torch.zeros(2, ad.n_units, self.A, dtype=torch.float64, device=x.device)
+                            for k in self.KEYS}
+        acc, a = self.acc[li], self.axis
+        xv = x[self.valid]
+        hv = self.half[:, None].expand_as(self.valid)[self.valid]
+        O = torch.stack([ad.unit_forward(u, xv).float() for u in range(ad.n_units)])
+        for e, rows, delta, drop in removal_deltas(ad, xv, O):
+            h = hv[rows]
+            for name, v in (("removal", delta), ("drop", drop)):
+                sq = (v.double() ** 2).sum(-1)
+                nr = sq.sqrt()
+                for hh in (0, 1):
+                    m = h == hh
+                    acc[f"{name}_sq"][hh, e, a] += sq[m].sum()
+                    acc[f"{name}_norm"][hh, e, a] += nr[m].sum()
+        if li not in self.check:   # once per layer: delta must equal the live block's change
+            self.busy = True
+            try:
+                self.check[li] = _check_deltas(ad, xv, O)
+            finally:
+                self.busy = False
+            print(f"layer {li}: local-vs-live check, max relative error {self.check[li]:.1e}", flush=True)
+            if not self.check[li] <= self.max_check_error:   # stop at once, not after the whole pass
+                raise RuntimeError(f"layer {li}: local removal effect does not match the live block "
+                                   f"(error {self.check[li]:.2e} > {self.max_check_error})")
+
+
+def _block(ad, x):
+    out = ad.mlp(x[None])
+    return (out[0] if isinstance(out, tuple) else out)[0].float()
+
+
+@torch.no_grad()
+def _check_deltas(ad: LayerAdapter, x: torch.Tensor, O: torch.Tensor, n_experts: int = 3) -> float:
+    """Max relative error of removal_deltas against removing the expert in the live block, on the
+    tokens that used the expert (there the change is large, so bf16 / FP8 rounding of the block
+    output does not dominate)."""
+    base = _block(ad, x)
+    _, top_i, _ = ad.routing(x)
+    worst, done = 0.0, 0
+    for e, rows, delta, _ in removal_deltas(ad, x, O):
+        used = (top_i[rows] == e).any(1)
+        if not used.any():
+            continue
+        with ad.ablate([e]) as st:
+            true = _block(ad, x) - base
+        _check_fired(st)
+        t, d = true[rows][used], delta[used]
+        worst = max(worst, float((t - d).norm() / t.norm().clamp_min(1e-12)))
+        done += 1
+        if done == n_experts:
+            break
+    return worst
+
+
+@torch.no_grad()
+def extract_substitution(model, adapters, layers, batch_iter, n_axes,
+                         max_check_error: float = 0.15) -> dict[int, dict[str, np.ndarray]]:
+    """Per layer, per expert and category (two halves): mean over ALL tokens of the local removal effect
+    with substitution (removal_*) and without (drop_*), as squared norm and norm. Tokens whose top-k
+    does not contain the expert count as zero, like the pruning fingerprint averages over all tokens.
+    Also returns `check`: the max relative error of the local effect against the live block."""
+    st = _SubstState(adapters, layers, n_axes, max_check_error)
+    model.eval()
+    with capture_mlp_inputs(adapters, layers, st):
+        for a, sids, ids, mask in batch_iter:
+            st.axis = a
+            st.valid = mask.bool()
+            st.half = torch.tensor([s % 2 for s in sids], device=ids.device)
+            for h in (0, 1):
+                st.tokens[h, a] += float(st.valid[st.half == h].sum())
+            model(input_ids=ids, attention_mask=mask)
+    tok = st.tokens.numpy()
+    if (tok == 0).any():
+        raise ValueError(f"Some (half, axis) cells have no tokens: {tok}")
+    return {li: {"tokens": tok, "check": np.array(st.check[li]),
+                 **{k: v.cpu().numpy() / tok[:, None, :] for k, v in acc.items()}}
+            for li, acc in st.acc.items()}

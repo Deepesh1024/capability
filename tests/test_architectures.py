@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from capfactors.adapters import make_adapters  # noqa: E402
-from capfactors.factors import ablation_damage, extract_profiles  # noqa: E402
+from capfactors.factors import ablation_damage, extract_profiles, extract_substitution, removal_deltas  # noqa: E402
 from capfactors.probes import synthetic_batches  # noqa: E402
 
 VOCAB, H, N_AXES = 128, 32, 4
@@ -212,3 +212,78 @@ def test_shared_analysis_cli(tmp_path):
     res = json.loads((tmp_path / "out.json").read_text())["1"]
     assert res["n_routed"] == 8 and 0 <= res["shared_spread_percentile"] <= 1 and 0 < res["shared_gate_mean"] < 1
     assert res["shared_total_kl"] == pytest.approx(float(abl["shared_kl"].sum()))
+
+
+@pytest.mark.parametrize("family", FAMILIES)
+def test_removal_deltas_match_live_block(family):
+    """The local removal effect (with substitution) equals removing the expert in the real block."""
+    ad = moe_adapter(tiny(family))
+    x = torch.randn(40, H)
+    base = block(ad, x)
+    _, top_i, top_w = ad.routing(x)
+    seen = set()
+    for e, rows, delta, drop in removal_deltas(ad, x):
+        seen.add(e)
+        with ad.ablate([e]):
+            true = block(ad, x) - base
+        assert torch.allclose(delta, true[rows], atol=1e-5)
+        rest = torch.ones(x.shape[0], dtype=torch.bool)
+        rest[rows] = False
+        assert torch.allclose(true[rest], torch.zeros_like(true[rest]), atol=1e-6)
+        w_e = (top_w[rows] * (top_i[rows] == e)).sum(1)
+        assert torch.allclose(drop, -w_e[:, None] * ad.unit_forward(e, x[rows]), atol=1e-5)
+        assert ((top_i == e).any(1).nonzero(as_tuple=True)[0][:, None] == rows[None]).any(1).all()
+    assert set(top_i.unique().tolist()) <= seen
+
+
+@pytest.mark.parametrize("family", ["qwen2moe", "qwen3moe", "deepseekv2", "gptoss"])
+def test_extract_substitution(family):
+    m = tiny(family)
+    ads = make_adapters(m)
+    bt = list(synthetic_batches(N_AXES, 4, 10, VOCAB, 2, 0))
+    out = extract_substitution(m, ads, [1], iter(bt), N_AXES)[1]
+    E = ads[1].n_units
+    for k in ("removal_sq", "removal_norm", "drop_sq", "drop_norm"):
+        assert out[k].shape == (2, E, N_AXES) and (out[k] >= 0).all()
+    assert out["removal_sq"].sum() > 0 and float(out["check"]) < 1e-4
+    prof = extract_profiles(m, ads, [1], iter(bt), N_AXES)[1]
+    assert np.array_equal(out["tokens"], prof["tokens"])
+
+
+def test_removal_deltas_match_live_block_olmoe():
+    from transformers import OlmoeConfig, OlmoeForCausalLM
+    torch.manual_seed(0)
+    m = OlmoeForCausalLM(OlmoeConfig(**BASE, intermediate_size=16, num_experts=8,
+                                     num_experts_per_tok=2)).float().eval()
+    with torch.no_grad():
+        for p in m.parameters():
+            p.normal_(0, 0.2)
+    ad = make_adapters(m)[1]
+    x = torch.randn(40, H)
+    base = block(ad, x)
+    for e, rows, delta, _ in removal_deltas(ad, x):
+        with ad.ablate([e]):
+            true = block(ad, x) - base
+        assert torch.allclose(delta, true[rows], atol=1e-5)
+        rest = torch.ones(x.shape[0], dtype=torch.bool)
+        rest[rows] = False
+        assert torch.allclose(true[rest], torch.zeros_like(true[rest]), atol=1e-6)
+
+
+def test_validate_substitution_cli(tmp_path):
+    """End to end on a tiny model: profiles, substitution and pruning runs -> the analysis script."""
+    import subprocess
+    m = tiny("qwen3moe")
+    ads = make_adapters(m)
+    bt = list(synthetic_batches(N_AXES, 6, 10, VOCAB, 2, 0))
+    np.savez(tmp_path / "p.npz", kind="moe_fused", **extract_profiles(m, ads, [1], iter(bt), N_AXES)[1])
+    np.savez(tmp_path / "s.npz", **extract_substitution(m, ads, [1], iter(bt), N_AXES)[1])
+    np.savez(tmp_path / "a.npz", kind="moe_fused", **ablation_damage(m, ads[1], iter(bt), N_AXES))
+    r = subprocess.run([sys.executable, str(ROOT / "scripts/run_validate_substitution.py"), "--n-perm", "20",
+                        "--layer", "1", str(tmp_path / "p.npz"), str(tmp_path / "s.npz"), str(tmp_path / "a.npz"),
+                        "--out", str(tmp_path / "out")], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    import json
+    res = json.loads((tmp_path / "out.json").read_text())["1"]
+    assert "p_holm" in res["predictors"]["removal_sq"]["beyond_routing"]
+    assert set(res["predictors"]) == {"removal_sq", "removal_norm", "drop_sq", "drop_norm", "forced_norm"}
