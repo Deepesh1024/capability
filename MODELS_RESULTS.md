@@ -172,6 +172,87 @@ agreements near 1):
 - On-load FP8 is close to, but not the same as, Qwen3's released FP8 checkpoint.
 - MXFP4 (gpt-oss) is not tested.
 
+## Substitution test (pre-registered in `PREREG_SUBSTITUTION.md`; committed after the runs)
+
+**Timing, stated plainly.**
+- `PREREG_SUBSTITUTION.md` was written at 2026-11-26 16:35 IST (SHA-256 `6ec6598a…`).
+- The VM runs used that uncommitted file and code and started at 17:11 IST (11:41 UTC).
+- The file was then committed unchanged in `3f320f9` (18:33), after the runs. An earlier commit
+  attempt had been blocked.
+- The analysis was run exactly as written, with no changes. The hypotheses were fixed before any data
+  existed, but unlike the other pre-registrations here, no commit timestamp proves it. Read these
+  results as slightly weaker evidence than M1 / M2 / FP8.
+
+**Question.** In Qwen3, reliable damage structure remains beyond routing, and no measure explained it.
+When an expert is removed, the router hands its tokens to other experts. Does the damage depend on how
+well those experts replace it?
+
+**Measure** (`capfactors.factors.removal_deltas`). For every routed expert, on the profile questions:
+- **`removal_sq`**: the mean squared change in the MoE layer's output when the expert is removed and the
+  router re-chooses, exactly as in the pruning runs ("with substitution").
+- **`drop_sq`**: the same for the expert's routed contribution alone, w_e · E_e(x), as if nothing took
+  over ("without substitution").
+
+Every run checked, in every layer, that the local effect equals removing the expert in the live model.
+The largest relative error was 0.12 (DeepSeek layer 26), against the pre-registered limit of 0.15.
+Most errors were 0.01–0.05. Runs: `results/20261126T114104_subst` (Qwen3), `…114910` (OLMoE), `…115604`
+(Qwen1.5), `…120544` (DeepSeek-V2-Lite), `…121617` (gpt-oss). Analysis: `results/subst_<model>.md`.
+
+| Model | `removal_sq` beyond routing | Layers with Holm p < 0.05 | Hypothesis | `drop_sq` beyond routing | Layers where substitution beats drop (p < 0.05) | `forced_norm` beyond routing, same layers |
+|---|---|---|---|---|---|---|
+| **Qwen3** | +0.04 to +0.22 | **2 / 5** (layers 36, 47) | **SU1 not supported** | +0.04 to +0.22 | 0 / 5 (SU3 not supported) | −0.04 to +0.08 |
+| OLMoE | +0.18 to +0.38 | 16 / 16 | SU2 supported | +0.16 to +0.37 | 4 / 16 | +0.10 to +0.30 |
+| Qwen1.5 | +0.28 to +0.41 | 5 / 5 | SU2 supported | +0.28 to +0.40 | 0 / 5 | +0.20 to +0.34 |
+| DeepSeek-V2-Lite | +0.27 to +0.34 | 5 / 5 | SU2 supported | +0.24 to +0.33 | 2 / 5 | +0.20 to +0.32 |
+| gpt-oss | +0.05 to +0.31 | 3 / 5 (layers 0, 12, 23) | SU2 not supported | +0.02 to +0.17 | 1 / 5 (layer 23) | −0.11 to +0.12 |
+
+No layer of any model showed substitution scoring significantly *lower* than drop.
+
+**Pre-registered reading.**
+- SU1 fails, so Qwen3's remaining structure is not explained by the layer's local effect. It arises
+  further downstream in the network.
+- SU3 fails in Qwen3. Which experts take over does not explain the damage there.
+- In the other models, scoring with and without substitution gives nearly the same result.
+  Substitution adds a little only in a few layers: OLMoE 4 / 16, DeepSeek 2 / 5, gpt-oss layer 23.
+
+**Descriptive.**
+- **Substitutes do not replace the removed expert.** The share of the lost contribution that the
+  substitutes recover (1 − Σ `removal_sq` / Σ `drop_sq`) is −23% to +30% in Qwen3, and mostly negative
+  in OLMoE, Qwen1.5 and DeepSeek. Negative means removal changes the layer output *more* than simply
+  deleting the expert's contribution.
+  - In routers without top-k renormalisation (OLMoE, Qwen1.5, DeepSeek), part of this is that every
+    token's other experts get slightly more weight.
+  - In Qwen3's middle layers (renormalised, −18% to −23%), the substitute adds its own output, which is
+    unrelated to the removed expert's. Different experts write unrelated outputs:
+    `scripts/run_expert_directions.py`, `results/expert_directions.md`, centred cross-expert overlap
+    ≈ 0 in every layer.
+- **The local effect is the best cheap predictor found so far.** Beyond routing it beats `forced_norm`
+  in every model. At OLMoE layer 15, `forced_norm` is negative on its own (−0.11) and +0.19 beyond
+  routing; the local effect is +0.64 on its own and +0.34 beyond routing.
+- **On its own**, without removing routing (pooled raw score, mean over layers):
+
+  | Model | Local effect | Routing alone (usage / share) |
+  |---|---|---|
+  | OLMoE | 0.73 | 0.68 / 0.66 |
+  | Qwen1.5 | 0.59 | 0.39 / 0.43 |
+  | DeepSeek-V2-Lite | 0.63 | 0.56 / 0.52 |
+  | gpt-oss | 0.70 | 0.65 / 0.70 |
+  | Qwen3 | 0.54 | 0.50 / 0.56 |
+
+  The local effect is higher than routing alone in OLMoE, Qwen1.5 and DeepSeek, and level with it in
+  gpt-oss and Qwen3. This was not tested for significance.
+- **The cheap version is enough.** `drop_sq` scores almost exactly like `removal_sq`. It is the
+  per-token energy of the expert's routed output, w_e · E_e(x), and needs one pass over calibration
+  text with no pruning runs.
+  - It does much better than `routed_contribution` (usage × the norm of the routed output vector
+    averaged over tokens). In Qwen3, for example, `drop_sq` reaches +0.22 at layer 47, against
+    `routed_contribution` at about +0.06.
+  - A likely reason: averaging output vectors over tokens before taking their size lets outputs that
+    point in different directions cancel. This is not tested.
+  - Scores of this kind exist in the expert-pruning literature (router weight × expert output). What
+    this adds is the per-category test against measured damage, beyond routing and against noise
+    ceilings.
+
 ## Exploratory (not pre-registered)
 
 **Is S1 just noise?** Routed experts do much less damage than the shared expert, so their profiles are
@@ -313,6 +394,9 @@ Full table: `results/head_to_head.md`.
 ## Not done
 
 - An MXFP4 check: the FP8 check does not cover gpt-oss's format.
-- A downstream pruning test: prune experts chosen by `forced_norm` against experts chosen by routing,
-  and compare per-category accuracy.
+- A downstream pruning test: prune experts chosen by routing alone against experts chosen by the local
+  routed-output energy (`drop_sq`), and compare per-category accuracy. `drop_sq` is now the strongest
+  candidate.
+- Where Qwen3's remaining damage arises downstream: for example, the change in the next layers'
+  inputs or in the final logits when an expert is removed.
 - Qwen3.5, Granite and OLMoE-0125.
