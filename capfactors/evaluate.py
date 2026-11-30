@@ -75,3 +75,53 @@ def answer_correct(model, tokenizer, texts, batch_size, device, max_len=256):
             out.append(labels[int(scores.argmax())] == gold)
     tokenizer.truncation_side = side
     return np.array(out)
+
+
+# ----------------------------------------------------------------------------- perplexity
+def chunk_tokens(tokens: torch.Tensor, seq_len: int = 512, n_chunks: int = 128) -> list[torch.Tensor]:
+    """Contiguous non-overlapping chunks, exactly as CARE-COM's WikiText-2 protocol
+    (benchmark/OLMoE-1B-7B/core/evaluate.py: range(0, min(len - seq_len, n * seq_len), seq_len))."""
+    return [tokens[i:i + seq_len] for i in range(0, min(len(tokens) - seq_len, n_chunks * seq_len), seq_len)]
+
+
+def wikitext_chunks(tokenizer, seq_len: int = 512, n_chunks: int = 128) -> list[torch.Tensor]:
+    """WikiText-2 (raw) test split joined with blank lines, tokenized once, cut into chunks."""
+    from datasets import load_dataset
+    ds = load_dataset("Salesforce/wikitext", "wikitext-2-raw-v1", split="test")
+    tokens = tokenizer("\n\n".join(ds["text"]), return_tensors="pt")["input_ids"][0]
+    return chunk_tokens(tokens, seq_len, n_chunks)
+
+
+@torch.no_grad()
+def chunk_nll(model, chunks: list[torch.Tensor], batch_size: int, device) -> tuple[float, int]:
+    """Summed next-token negative log-likelihood and token count over full chunks (no padding)."""
+    total, n = 0.0, 0
+    for s in range(0, len(chunks), batch_size):
+        ids = torch.stack(chunks[s:s + batch_size]).to(device)
+        logits = model(input_ids=ids, attention_mask=torch.ones_like(ids)).logits[:, :-1].float()
+        nll = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), ids[:, 1:].reshape(-1), reduction="sum")
+        total += float(nll)
+        n += ids[:, 1:].numel()
+    return total, n
+
+
+@torch.no_grad()
+def question_metrics(base, comp, batch_iter):
+    """Per question: axis, sample id, mean KL(base || comp), summed NLL of base and comp, token count."""
+    out = {k: [] for k in ("axis", "sid", "kl", "nll_base", "nll_comp", "ntok")}
+    for a, sid, ids, mask in batch_iter:
+        m = (mask[:, 1:].bool() & mask[:, :-1].bool())
+        labels = ids[:, 1:]
+        lp0 = F.log_softmax(base(input_ids=ids, attention_mask=mask).logits[:, :-1].float(), -1)
+        lp1 = F.log_softmax(comp(input_ids=ids, attention_mask=mask).logits[:, :-1].float(), -1)
+        kl = (lp0.exp() * (lp0 - lp1)).sum(-1) * m
+        nll0 = -lp0.gather(-1, labels[..., None]).squeeze(-1) * m
+        nll1 = -lp1.gather(-1, labels[..., None]).squeeze(-1) * m
+        cnt = m.sum(1)
+        out["axis"] += [a] * len(sid)
+        out["sid"] += list(sid)
+        out["kl"] += (kl.sum(1) / cnt.clamp_min(1)).double().cpu().tolist()
+        out["nll_base"] += nll0.sum(1).double().cpu().tolist()
+        out["nll_comp"] += nll1.sum(1).double().cpu().tolist()
+        out["ntok"] += cnt.cpu().tolist()
+    return {k: np.array(v) for k, v in out.items()}

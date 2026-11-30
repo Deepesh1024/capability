@@ -158,3 +158,31 @@ def test_validate_mixed_precision_cli(tmp_path):
     res = json.loads((tmp_path / "an.json").read_text())["math"]["tests"]
     assert res["MP1 tiered vs prune (target)"]["mean_diff"] > 0.3 and res["MP1 tiered vs prune (target)"]["p"] < 0.01
     assert res["MP3 tiered vs random (target)"]["p"] > 0.01
+
+
+def test_chunk_tokens_matches_care_protocol():
+    from capfactors.evaluate import chunk_tokens
+    t = torch.arange(2000)
+    ch = chunk_tokens(t, 512, 128)
+    assert [int(c[0]) for c in ch] == [0, 512, 1024] and all(len(c) == 512 for c in ch)
+    assert len(chunk_tokens(t, 512, 2)) == 2
+
+
+def test_chunk_nll_and_question_metrics():
+    import torch.nn.functional as F
+    from capfactors.evaluate import chunk_nll, question_metrics
+    m, m2 = _olmoe(), _olmoe()
+    ad = make_adapters(m2)[1]
+    for u in range(ad.n_units):
+        quantize_expert_(ad, u, 2, group=8)
+    chunks = [torch.randint(0, VOCAB, (12,)) for _ in range(5)]
+    nll, n = chunk_nll(m, chunks, 2, "cpu")
+    ref = sum(float(F.cross_entropy(m(input_ids=c[None]).logits[0, :-1].float(), c[1:], reduction="sum"))
+              for c in chunks)
+    assert n == 5 * 11 and abs(nll - ref) < 1e-3 * ref
+    bt = list(synthetic_batches(N_AXES, 3, 10, VOCAB, 2, 0))
+    q = question_metrics(m, m2, iter(bt))
+    _, _, kl = question_kl(m, m2, iter(bt))
+    assert np.allclose(q["kl"], kl, atol=1e-7) and (q["nll_comp"] > 0).all()
+    q0 = question_metrics(m, m, iter(bt))
+    assert np.allclose(q0["kl"], 0, atol=1e-6) and np.allclose(q0["nll_base"], q0["nll_comp"])
