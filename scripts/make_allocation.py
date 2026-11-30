@@ -24,28 +24,13 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from capfactors.probes import AXIS_NAMES  # noqa: E402
-from capfactors.quantize import expert_bits, tiers  # noqa: E402
+from capfactors.quantize import mem_fraction, plan_layer_from_stats  # noqa: E402
 from capfactors.validate import pool_halves  # noqa: E402
-
-
-def mem_fraction(bits, numel=1.0):
-    return float(np.mean([expert_bits(b, numel) for b in bits]) / (16.0 * numel))
 
 
 def plan_layer(prof, target, coverage, near_corr, seeds=(0, 1, 2)):
     P = pool_halves(prof)
-    t = tiers(prof["share"], P["share"], P["usage"], target, coverage, near_corr)
-    bits = np.array(t["bits"])
-    E = len(bits)
-    out = {"tiered": bits.tolist(), "two_tier": np.where(bits == 8, 16, bits).tolist(),
-           "uniform8": [8] * E, "uniform4": [4] * E}
-    for k in seeds:
-        out[f"random_s{k}"] = np.random.default_rng(1000 + k).permutation(bits).tolist()
-    # pruning at matched memory: keep the m most-selected experts at 16 bit (numel equal per expert)
-    m = int(round(mem_fraction(bits) * E))
-    keep = set(np.argsort(np.array(t["rank"]))[:m].tolist())
-    out["prune"] = [16 if e in keep else 0 for e in range(E)]
-    return out, t
+    return plan_layer_from_stats(prof["share"], P["share"], P["usage"], target, coverage, near_corr, seeds=seeds)
 
 
 def main():

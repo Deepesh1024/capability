@@ -115,3 +115,41 @@ def tiers(share_halves: np.ndarray, share: np.ndarray, usage: np.ndarray, target
     rank = np.empty(len(s), dtype=int)
     rank[order] = np.arange(len(s))
     return {"bits": bits.tolist(), "important": important, "demoted": sorted(demoted), "rank": rank.tolist()}
+
+
+def mem_fraction(bits) -> float:
+    """Expert memory relative to 16 bit, for experts of equal size."""
+    return float(np.mean([expert_bits(b, 1.0) for b in bits]) / 16.0)
+
+
+def loud_experts(energy: np.ndarray, factor: float = 10.0) -> list[int]:
+    """Experts whose routed output energy is at least `factor` times the layer's median."""
+    return [int(e) for e in np.nonzero(energy >= factor * np.median(energy))[0]]
+
+
+def plan_layer_from_stats(share_halves, share, usage_sim, target, coverage=0.8, near_corr=0.9,
+                          energy=None, loud_factor=10.0, seeds=(0, 1, 2)) -> tuple[dict, dict]:
+    """Bits per expert for every condition in one layer (16 / 8 / 4, 0 = pruned).
+
+    share_halves [2, E, A] / share [E, A]: router selection rate on the calibration domains;
+    usage_sim [E, A']: router usage across categories, for the near-pair similarity;
+    energy [E]: routed output energy (if given, adds the `*_loud` conditions: loud experts kept at 16 bit).
+    """
+    t = tiers(share_halves, share, usage_sim, target, coverage, near_corr)
+    bits = np.array(t["bits"])
+    E = len(bits)
+    out = {"tiered": bits.tolist(), "two_tier": np.where(bits == 8, 16, bits).tolist(),
+           "uniform8": [8] * E, "uniform4": [4] * E}
+    for k in seeds:
+        out[f"random_s{k}"] = np.random.default_rng(1000 + k).permutation(bits).tolist()
+    m = int(round(mem_fraction(bits) * E))
+    keep = set(np.argsort(np.array(t["rank"]))[:m].tolist())
+    out["prune"] = [16 if e in keep else 0 for e in range(E)]
+    if energy is not None:
+        loud = loud_experts(np.asarray(energy), loud_factor)
+        t["loud"] = loud
+        for name in ("tiered", "uniform4"):
+            b = np.array(out[name])
+            b[loud] = 16
+            out[f"{name}_loud"] = b.tolist()
+    return out, t
