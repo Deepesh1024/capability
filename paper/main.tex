@@ -1,7 +1,10 @@
 % CPAL 2027 submission. cpal_2027.sty is the official style file, unmodified. Do not add the final/preprint options.
 \documentclass{article}
 \usepackage{cpal_2027}
-\usepackage{booktabs,amsmath,amssymb,graphicx,xcolor,url}
+\usepackage{booktabs,amsmath,amssymb,amsthm,graphicx,xcolor,url}
+\newtheorem{proposition}{Proposition}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning}
 \usepackage[hidelinks]{hyperref}
@@ -20,13 +23,13 @@ responds to each category predicts its capability profile \emph{beyond routing} 
 Qwen1.5-MoE (5/5) and DeepSeek-V2-Lite (5/5). In Qwen1.5-MoE and DeepSeek-V2-Lite the result holds separately in both halves of the
 questions, which mostly cover different subjects, in 10 of 10 layers. An expert's local contribution is, on average, a stronger signal: it
 passes in all 26 layers of the three models and, added to routing, improves prediction for unseen experts by 0.048, 0.145 and
-0.046. Always-on shared experts have broader capability profiles than routed experts in 10 of 10 layers. The signal has a
+0.046. Always-on shared experts have broader capability profiles than routed experts in 10 of 10 layers. Both measures also exceed the largest of nine routing-only predictors in all 26 layers. The signal has a
 boundary: response strength adds nothing in gpt-oss-20b or Qwen3-30B-A3B. Capability is therefore measurable, partly independent
 of routing, and model-dependent.
 \end{abstract}
 
 \section{Introduction}
-Mixture-of-experts models send each token to a few experts \cite{shazeer2017,fedus2022}. It is natural to describe an expert by
+Mixture-of-experts models send each token to a few experts \cite{shazeer2017,fedus2022,gshard,glam,stmoe,moesurvey}. It is natural to describe an expert by
 the inputs the router sends it, and to call that description its specialization. Routing, however, says when an expert is
 \emph{selected}. Capability is about what the model \emph{can do because the expert is there}. The two need not agree, and recent work
 disputes how much routing reveals about domain expertise \cite{myth,committee}.
@@ -78,10 +81,12 @@ find that utilization, activation norm, mean routing weight and activation stand
 on WikiText-2. That is a statement about the \emph{size} of a token-level effect. Ours is about its \emph{distribution over categories} and what it
 adds to routing. They do not test information beyond routing, so the results do not conflict.
 
-\paragraph{Expert scores.} Pruning methods rank experts by routing frequency, output norm or output change
-\cite{naee,reap,diversifying}; REAP uses a routed-contribution score similar to our local contribution. Domain-conditioned pruning keeps
+\paragraph{Expert scores.} Pruning and merging methods rank or group experts by routing frequency, output norm or output change
+\cite{naee,reap,diversifying,scoreexperts,replacement,mcsmoe,hcsmoe}; REAP uses a routed-contribution score similar to our local contribution. Domain-conditioned pruning keeps
 domain-relevant experts \cite{easyep,layingoff}; \citet{layingoff} also remove routing-defined groups against matched controls in OLMoE. We do not propose
-a pruning method or claim these scores as new. We ask what capability is made of.
+a pruning method or claim these scores as new. We ask what capability is made of. Some models rank experts by their own activation instead of a router \cite{autonomy}; expert granularity and assignment also change what an expert is \cite{finegrained,expertchoice,deepseekmoe,mixtral}.
+
+\paragraph{Causal units and controls.} Removing components and measuring the effect is standard for attention heads, neurons and circuits \cite{sixteenheads,voita,knowledgeneurons,rome,ioi}. Removal can be masked by self-repair \cite{hydra,selfrepair}, which is why we also measure the local effect. Control tasks and nuisance-removing probes \cite{controltasks,amnesic}, and partialling out \cite{dml}, motivate the negative controls of Appendix~\ref{app:robust}.
 
 \section{Capability: Definition and Test}
 \label{sec:method}
@@ -205,10 +210,25 @@ routing-independent agreement is significant in all five Qwen3 layers.
 In gpt-oss-20b that agreement is significant only at one layer, with 32 experts and the least power. Which cause applies, we cannot say. We do not claim that capability beyond routing holds for
 all MoE models.
 
+\section{Attempts to Break the Claims}
+\label{sec:break}
+Appendix~\ref{app:robust} lists every check; the list was fixed before the checks were run except where stated.
+\begin{itemize}
+\item \textbf{Is the test calibrated?} Random predictors reach two-sided $p<0.05$ in $4.1$--$5.2\%$ of draws per model (nominal 5\%).
+\item \textbf{Is it routing in disguise?} Of nine nonlinear routing-only predictors per layer, $6$ of $144$, $2$ of $45$ and $4$ of $45$ pass in the three supporting models, so the five controls leave a small nonlinear leak. Response strength and
+local contribution exceed the \emph{largest} of the nine in 26 of 26 layers (Table~\ref{tab:negative}). This benchmark was chosen after the first results.
+\item \textbf{Is it one category, one outlier or one metric?} In all 26 layers the score stays positive when any category is left out (for both measures), and passes with Pearson correlation and without the 10\% of experts
+that do most damage (Table~\ref{tab:robustness}).
+\item \textbf{Does it hold for loss instead of KL?} Only partly. With loss increase as the damage, response strength passes in 4 of 16 OLMoE, 4 of 5 Qwen1.5-MoE and 4 of 5 DeepSeek-V2-Lite layers, and local contribution in 12 of 16, 4 of 5 and 3 of 5. Loss change is often negative (20--44\% of cells in the one layer inspected per supporting model) and noisier than KL, and we set negative values to zero, so this
+weakens but does not refute the claims. They are claims about KL profiles.
+\item \textbf{Did a stronger control fail?} Yes. A flexible cross-fitted control (gradient boosting) also let routing-only predictors pass (Table~\ref{tab:negative}, ``Under S2''), so we do not use it. With six extra polynomial and rank controls the counts in Table~\ref{tab:robustness} are unchanged, but routing-only predictors also pass slightly more often under them, so this is not a proof of
+complete removal.
+\end{itemize}
+
 \section{Limitations}
 \begin{itemize}
 \item Ten MMLU/ARC categories, KL damage rather than task accuracy, and one expert removed at a time. Nothing here concerns compression.
-\item ``Beyond routing'' is correlational and covers the listed statistics, not all that a router encodes. Local contribution contains the router weight.
+\item ``Beyond routing'' is correlational and covers the listed statistics, not all that a router encodes; a small nonlinear routing leak remains (Section~\ref{sec:break}). Claims are about KL profiles; loss-based damage gives weaker support. Local contribution contains the router weight.
 \item Five layers in four of the models, one seed for each probe set, shared questions: layers and models are not independent.
 \item The halves differ by subject, so the registered bound is not a noise ceiling (Section~\ref{sec:method}).
 \item The first test used a scaling that was corrected afterwards, then registered on new questions. SU tests were committed after their runs. Commit times are our own.
@@ -239,6 +259,20 @@ content.
 \input{tables/shared}
 \input{tables/fp8}
 \input{tables/substitution}
+\input{tables/robustness}
+\input{tables/negative}
+
+\input{proofs}
+\section{Robustness and Negative Controls}
+\label{app:robust}
+All checks use the three supporting models and both boundary models, the same scoring as Table~\ref{tab:evidence}, $5{,}000$ permutations (2,000 for N2) and Holm within a model and check.
+\begin{itemize}
+\item \textbf{N1.} 200 i.i.d.\ log-normal predictors per layer, 500 permutations each.
+\item \textbf{N2.} Nine functions of routing alone: $u^3$, $\sqrt u$, $\sqrt s$, $s^2$, $us$, rank of $u$ and of $s$, $\tanh 4u$, $u^{1.5}$ (usage $u$, share $s$, as per-expert shares).
+\item \textbf{N3.} The cross-fitted routing-only prediction of capability, exponentiated and tested as a predictor beyond routing: passes in 1 of 16, 2 of 5, 1 of 5, 2 of 5 and 3 of 5 layers, with mean score $0.03$--$0.09$.
+\item \textbf{S1, S3--S6.} Six extra controls, leave-one-category-out, loss increase, Pearson, and dropping the top 10\% of experts.
+\item \textbf{S2.} Cross-fitted gradient boosting removes routing from predictor and capability (five folds by expert). Because the same routing-only predictors pass under S2 (Table~\ref{tab:negative}), S2 is not evidence, although the real measures pass it in 26 of 26 layers and local contribution in all ten boundary layers.
+\end{itemize}
 
 \section{Earlier OLMoE Test and Scaling}
 On new questions in layers 12--15, some non-routing measure beat routing after Holm correction (P-H1: layers 12--14, none at 15).
@@ -246,6 +280,13 @@ At layer 8 routing reached the registered 90\% of the split-half agreement (P-H2
 root the ratio is about 95\% (raw scale) or 92\% (row-normalised); the halves differ by subject, so neither is a noise ceiling. Routing reached 80\% of the registered
 reference in 13 of 16 OLMoE layers, not all 16 (SW-H3 not supported). Raw response strength is almost one scale per expert (top singular value $99.3$--$99.8\%$ of the matrix in the five layers checked), which distorts
 the per-category $z$-scores; the first test did this. The corrected, row-normalised analysis was exploratory there and then registered for the sweep.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/F4_substitution.pdf}
+\caption{Local removal effect, dropped contribution and response strength beyond routing, per layer (SU tests; halves scores).}
+\label{fig:subst}
+\end{figure}
 
 \section{Pre-registration Timeline}
 \label{app:timeline}

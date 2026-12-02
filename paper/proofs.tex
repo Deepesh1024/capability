@@ -1,0 +1,58 @@
+% Formal statements. Included by main.tex.
+\section{Formal Statements}
+\label{app:proofs}
+Notation. $E$ experts, $A$ categories. For a matrix $M\in\mathbb R^{E\times A}$, $\mathrm{sh}(M)$ divides each row by the sum of its absolute values, and $z(M)$ standardises
+each column. $Z_1,\dots,Z_5$ are the standardised routing controls, $Z=[\mathrm{vec}Z_1,\dots,\mathrm{vec}Z_5]$, and $P=I-Z Z^{+}$ is the residual projector on
+$\mathbb R^{EA}$. With $x=P\,\mathrm{vec}\,z(\mathrm{sh}(X))$ and $s=P\,\mathrm{vec}\,z(\mathrm{sh}(K))$, the score (when every row of $x$ and $s$ is non-constant) is $T=\frac1E\sum_e\rho(x_{e\cdot},s_{e\cdot})$ with $\rho$ the Spearman correlation over the $A$ categories.
+
+\begin{proposition}[What the score ignores]
+\label{prop:invariance}
+(i) $T$ is unchanged if $X_{e\cdot}$ or $K_{e\cdot}$ is multiplied by any $c_e>0$. (ii) $T$ is unchanged if a linear combination $\sum_k a_kZ_k$ is added to $z(\mathrm{sh}(X))$.
+\end{proposition}
+\begin{proof}
+(i) $\mathrm{sh}$ maps $c_eX_{e\cdot}$ and $X_{e\cdot}$ to the same row, so every later quantity is identical. (ii) $P\,Z_k=0$, so $P(\mathrm{vec}\,z(\mathrm{sh}(X))+\sum_ka_kZ_k)=x$.
+\end{proof}
+\begin{remark}
+By (i) the claims are about \emph{where} damage falls, never \emph{how large} it is. By (ii) anything linear in the five standardised controls cannot produce a score. The proposition says nothing about
+nonlinear functions of routing outside $\mathrm{span}(Z)$; Section~\ref{app:robust} measures how much those can leak.
+\end{remark}
+
+\begin{proposition}[Permutation $p$-values]
+\label{prop:perm}
+Let $C_{ij}=\rho(x_{i\cdot},s_{j\cdot})$, $T(\pi)=\frac1E\sum_jC_{\pi(j)j}$ and $p=\frac{1+\#\{b\le m:|T(\pi_b)|\ge|T(\mathrm{id})|\}}{m+1}$ for $m$ independent uniform permutations. If, given $s$, the rows
+of $x$ are exchangeable, then $\Pr(p\le\alpha)\le\alpha$ for all $\alpha\in(0,1)$, and $p\ge 1/(m+1)$.
+\end{proposition}
+\begin{proof}
+Under exchangeability $T(\mathrm{id}),T(\pi_1),\dots,T(\pi_m)$ is, conditionally on $s$ and the multiset of rows of $x$, an exchangeable sequence, so the rank of $|T(\mathrm{id})|$ among the $m+1$ values, counting
+ties against rejection, is stochastically no smaller than uniform \cite{phipson}. The lower bound is immediate.
+\end{proof}
+\begin{remark}[What is not exact]
+\label{rem:approx}
+$x$ is a residual, and $P$ mixes rows, so exchangeability of $x$ is an approximation, as in permutation tests with nuisance covariates \cite{freedmanlane}. We therefore measure the error rate directly (Section~\ref{app:robust}, N1). The
+floor explains our smallest values: with $m=2{,}000$, Holm over $5$ layers gives at least $5/2001\approx0.0025$ and over $16$ layers at least $16/2001\approx0.0080$, the values in Tables~\ref{tab:cross_model} and~\ref{tab:olmoe_sweep}.
+\end{remark}
+
+\begin{proposition}[Agreement of halves is not a ceiling]
+\label{prop:ceiling}
+Let half $h\in\{0,1\}$ have centred profile $K^{h}=S+T^{h}+\varepsilon^{h}$ with $S$, $T^{0}$, $T^{1}$, $\varepsilon^{0}$, $\varepsilon^{1}$ independent, $\mathrm{Var}\,T^h=\tau^2$, $\mathrm{Var}\,\varepsilon^h=\nu^2$, $\mathrm{Var}\,S=\sigma^2>0$, $\tau^2>0$. Then
+$r=\mathrm{corr}(K^0,K^1)=\sigma^2/(\sigma^2+\tau^2+\nu^2)$, and there is a predictor whose correlation with $K^0$ exceeds $\sqrt r$.
+\end{proposition}
+\begin{proof}
+$\mathrm{Cov}(K^0,K^1)=\sigma^2$ and $\mathrm{Var}\,K^h=\sigma^2+\tau^2+\nu^2$, giving $r$. The predictor $S+T^0$ has correlation $(\sigma^2+\tau^2)/\sqrt{(\sigma^2+\tau^2)(\sigma^2+\tau^2+\nu^2)}=\sqrt{(\sigma^2+\tau^2)/(\sigma^2+\tau^2+\nu^2)}>\sqrt r$.
+\end{proof}
+\begin{remark}
+When $\tau=0$ (halves that are equivalent samples of the same thing) the classical attenuation argument \cite{spearman1904} makes $\sqrt r$ a ceiling. In our data eight of ten categories have
+different subjects in each half, so $\tau>0$ is possible and a score may exceed $\sqrt r$; this is why we do not call it a ceiling. The registered ratio of $160\%$ in P-H2 is a separate point: it used $r$ itself as the reference, and since $r<1$ a predictor can exceed $r$ while staying below $\sqrt r$.
+\end{remark}
+
+\begin{proposition}[Local contribution and removal]
+\label{prop:local}
+Let the layer output be $y(x)=\sum_jw_j(x)E_j(x)$ and let $w'_j$ be the weights after expert $e$ is removed and the router re-chooses, with $w'_j=0$ for experts not chosen. Then
+$y'-y=-w_eE_e+\sum_{j\ne e}(w'_j-w_j)E_j$ and $\bigl|\,\|y'-y\|-\|w_eE_e\|\,\bigr|\le\bigl\|\sum_{j\ne e}(w'_j-w_j)E_j\bigr\|$.
+\end{proposition}
+\begin{proof}
+$y'=\sum_{j\ne e}w'_jE_j$, so $y'-y=-w_eE_e+\sum_{j\ne e}(w'_j-w_j)E_j$. The inequality is the reverse triangle inequality.
+\end{proof}
+\begin{remark}
+\texttt{drop\_sq} is the first term alone and equals \texttt{removal\_sq} only when no other weight moves. The right-hand side is the substitution effect. We measure both quantities directly and they score almost alike (Table~\ref{tab:substitution}); Figure~\ref{fig:subst} shows every layer.
+\end{remark}
