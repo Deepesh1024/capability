@@ -253,6 +253,104 @@ No layer of any model showed substitution scoring significantly *lower* than dro
     this adds is the per-category test against measured damage, beyond routing and against noise
     ceilings.
 
+## Domain-aware mixed precision on OLMoE (pre-registered in `PREREG_DOMAIN_PRECISION.md`)
+
+Pre-registered in commit 1fc6420 (30 Nov 2026, 14:30 IST). Run `results/20261130T114658_domainprec`
+started at 17:16 IST, finished 17:46 IST, on an L40S. Analysis: `results/domainprec_analysis.md`.
+
+- **An earlier attempt exists.** `results/20261130T102608_domainprec` (started 15:56 IST) has the same
+  arguments and data manifest but contains no calibration, plan or evaluation output. Why it stopped is not
+  recorded. Its log is not in `results/logs`.
+- Checks passed: local substitution error 1.2–2.2% (limit 15%), untouched copy identical, all pruning hooks
+  fired. 17 conditions, 1,792 items (math 1,000, code 664, WikiText-2 128 chunks).
+- Expert memory (16-bit = 100%): math plan 64.5%, code plan 57.9%, `uniform8` 51.6%, `uniform4` 26.6%,
+  `uniform4_loud` 28.1%. The two plans use different memory, so they are not directly comparable.
+
+### Pre-registered tests
+
+KL to the original; positive = the first condition is closer. Sign-flip test, 10,000 flips; p = 0.0001 is the
+smallest value this test can give. No correction across the 11 tests.
+
+| Test | Math target | Code target | Result |
+|---|---|---|---|
+| D1 `tiered` < `prune`, target items | +0.2837 | +0.1293 | holds |
+| D2 `tiered` < `prune`, other items | +0.5362 | +0.6573 | holds |
+| D3 `tiered` < random, target items | +0.0357 | +0.0122 | holds |
+| D4 `tiered` < `uniform8`, target items | −0.0085 | −0.0607 | **fails; `uniform8` is significantly better** |
+| L2 `tiered_loud` < `tiered`, target items | +0.0065 | +0.0048 | holds |
+| L1 `uniform4_loud` < `uniform4`, all items | +0.0171 (one test) | | holds |
+
+All p = 0.0001.
+
+### Mean KL by evaluation domain
+
+| Condition | Expert memory | Math | Code | WikiText-2 |
+|---|---|---|---|---|
+| uniform8 | 51.6% | 0.0014 | 0.0013 | 0.0018 |
+| math/tiered_loud | 64.9% | 0.0035 | 0.0031 | 0.0149 |
+| math/tiered | 64.5% | 0.0099 | 0.0091 | 0.0173 |
+| code/tiered_loud | 58.1% | 0.0340 | 0.0571 | 0.0266 |
+| code/tiered | 57.9% | 0.0398 | 0.0620 | 0.0288 |
+| uniform4_loud | 28.1% | 0.0402 | 0.0648 | 0.0355 |
+| uniform4 | 26.6% | 0.0559 | 0.0859 | 0.0424 |
+| math/prune | 64.4% | 0.2937 | 0.3939 | 1.3386 |
+| code/prune | 57.9% | 0.5989 | 0.1913 | 1.4535 |
+
+Random allocation (mean of 3 seeds, target items): math 0.0456, code 0.0742. `two_tier` (16/4) equals
+`tiered` to four decimals in every domain mean.
+
+### Perplexity
+
+| Condition | GSM8K | MATH | MBPP | HumanEval | WikiText-2 |
+|---|---|---|---|---|---|
+| original | 5.949 | 3.262 | 3.955 | 3.168 | 10.284 |
+| uniform8 | 5.948 | 3.263 | 3.947 | 3.168 | 10.287 |
+| math/tiered_loud | 5.963 | 3.266 | 4.006 | 3.173 | 10.417 |
+| math/tiered | 6.006 | 3.278 | 4.021 | 3.187 | 10.439 |
+| math/two_tier | 6.007 | 3.278 | 4.020 | 3.188 | 10.438 |
+| code/tiered_loud | 6.120 | 3.326 | 4.316 | 3.224 | 10.513 |
+| code/tiered | 6.160 | 3.337 | 4.319 | 3.238 | 10.540 |
+| code/two_tier | 6.162 | 3.337 | 4.321 | 3.238 | 10.539 |
+| uniform4_loud | 6.145 | 3.341 | 4.393 | 3.230 | 10.614 |
+| uniform4 | 6.250 | 3.374 | 4.496 | 3.265 | 10.701 |
+| math/random_s0 | 6.190 | 3.355 | 4.432 | 3.247 | 10.552 |
+| math/random_s1 | 6.175 | 3.342 | 4.423 | 3.241 | 10.526 |
+| math/random_s2 | 6.213 | 3.349 | 4.417 | 3.247 | 10.536 |
+| code/random_s0 | 6.216 | 3.365 | 4.433 | 3.257 | 10.582 |
+| code/random_s1 | 6.158 | 3.357 | 4.466 | 3.249 | 10.552 |
+| code/random_s2 | 6.135 | 3.349 | 4.372 | 3.225 | 10.536 |
+| math/prune | 7.867 | 4.085 | 5.589 | 4.137 | 40.189 |
+| code/prune | 12.727 | 4.465 | 4.697 | 3.849 | 44.965 |
+
+### Reading (fixed in advance where marked)
+
+- **D1–D3 hold and D4 fails.** As fixed in advance: the tiered scheme beats pruning, but plain 8-bit is the
+  better choice at this memory. `uniform8` is better on every target and uses less memory.
+- **Compared with the MMLU run** (`results/mixedprec_analysis.md`): tiered beat pruning and lost to `uniform8`
+  for both targets there too. Tiered beat random for math (MP3 +0.0688) but **lost to random for law**
+  (−0.0135), so D3 is not a replication across all targets.
+- **L1 holds, but loud experts explain only part of the 4-bit damage.** Protecting 21 of 1,024 experts cut mean
+  KL over all items from 0.0661 to 0.0490 (−26%) for 1.5 points of memory. It does not reach 8-bit quality:
+  `uniform8` is 0.0014. The pre-registration's "most of the damage" wording is not supported here.
+- **L2 is large for math (KL −65%, 0.0099 to 0.0035), small for code (−8%, 0.0620 to 0.0571).**
+- **D3 does not isolate router ranking.** The random plans protect fewer loud experts: 10–13 of 21
+  for math (tiered 15) and 7–11 for code (tiered 17). The loudest, layer 2 expert 30, is
+  at 16-bit in both tiered plans and in only 1 of the 6 random plans. A random-plus-loud control was not run.
+- **The code plan is weak, and the cause is not known.** The math plan has lower KL on code items than the code
+  plan (0.0091 against 0.0620). It also uses more memory (64.5% against 57.9%), so this is not a like-for-like
+  comparison, and unlike the loud-expert effect it is not removed by `tiered_loud`.
+- **The 8-bit near-pair rule did nothing**: 7 experts (math) and 2 (code), and `two_tier` is the same.
+- **Pruning is far worse than quantisation at matched memory**: WikiText-2 perplexity 40 and 45 against 10.3.
+
+**Loud experts already at 16-bit:** 15 of 21 in the math plan and 18 of 21 in the code plan are in the
+"important" tier (17 for code in the actual `tiered` bits: the near-pair rule moved one to 8-bit). The 21 loud
+experts of this run were at 16-bit in 17 cases (including the loudest) in the MMLU math plan and in 11 (not the
+loudest) in the law plan. So the pre-registration's statement that the router sends loud experts to 4-bit is
+true for law, not in general.
+
+**Limits:** one model, two targets, simulated round-to-nearest quantisation, no task accuracy, no real memory
+or speed measured, loud threshold set on MMLU counts and not tuned here.
+
 ## Exploratory (not pre-registered)
 
 **Is S1 just noise?** Routed experts do much less damage than the shared expert, so their profiles are
