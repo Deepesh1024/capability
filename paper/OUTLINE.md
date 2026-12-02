@@ -19,7 +19,7 @@ Qwen3-30B-A3B.
 Never write: proves; replaces routing; first pre-registered MoE study; generalises to MoEs; causes.
 
 ## Contributions
-1. A per-category pruning fingerprint, scored as "beyond all routing", with noise bounds and expert-level
+1. A per-category pruning fingerprint, scored as "beyond all routing", with cross-subject agreement (halves are different subjects, so NOT a noise bound) and expert-level
    permutation tests.
 2. Pre-registered tests over 36 layers of five MoEs, with every registered outcome in the table.
 3. A failure to generalise (gpt-oss, Qwen3), examined with two follow-ups (FP8, substitution).
@@ -31,7 +31,7 @@ Never write: proves; replaces routing; first pre-registered MoE study; generalis
 |---|---|---|---|
 | 1 | Introduction | 1.0 | Question: how much vs *which categories*. Claim, failures up front. Fig. 1 |
 | 2 | Related work | 0.75 | See "Must cite". State the difference from Causal Audit explicitly |
-| 3 | Method | 1.75 | Fingerprint (KL per category, one expert removed, router re-chooses); halves and √split-half bound; predictors; routing controls (usage, share, usage², log usage, log share); permutation; Holm |
+| 3 | Method | 1.75 | Fingerprint (KL per category, one expert removed, router re-chooses); halves (different subjects in 8 of 10 categories; √split-half is not a noise bound); predictors; routing controls (usage, share, usage², log usage, log share); permutation; Holm |
 | 4 | Pre-registration | 0.5 | Table `hypotheses`; timeline; deviations |
 | 5 | OLMoE | 1.25 | First test, scaling correction, sweep (SW-H1..H3). Fig. 2 |
 | 6 | Other models | 1.25 | M1, M2. Table `cross_model` (or appendix if over length) |
@@ -116,8 +116,7 @@ categories. They do not test incremental information beyond routing.
 
 ## Not in this paper
 Merging and CARE-COM (under review at ICLR; CPAL bars substantially similar submissions), mixed-precision
-quantization (one simulated model; uniform 8-bit wins), Interp4Science text (confirm it is non-archival and
-do not reuse its wording).
+quantization (one simulated model; uniform 8-bit wins).
 
 ## Days left
 - **2 Dec:** register a reviewer or claim an exemption; read the three unread papers; download the template.
@@ -129,4 +128,4 @@ do not reuse its wording).
 - [ ] Reviewer registered or exemption claimed (missing this can mean a desk rejection).
 - [ ] Anonymous code link; no names, no GitHub username in the PDF or supplement.
 - [ ] AI use: disclose important, original or non-standard use. Write the text yourself.
-- [ ] CARE-COM and Interp4Science overlap checked against the actual submitted PDFs.
+- [ ] CARE-COM (under review at ICLR) overlap checked against the actual submitted PDF.

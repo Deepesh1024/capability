@@ -1,4 +1,4 @@
-"""Checks requested by the Interp4Science reviewers (KQDt #2), on the pruning-fingerprint data. (laptop)
+"""Reviewer-requested checks, on the pruning-fingerprint data. (laptop)
 
 1. Spectrum: is the 10-category response-strength matrix (experts x categories) mostly ONE
    per-expert scale factor? Singular-value shares, raw and after removing each expert's scale.
@@ -84,7 +84,7 @@ def main():
 
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.with_suffix(".json").write_text(json.dumps(res, indent=1))
-    lines = ["# Reviewer checks (KQDt #2): is response strength just one per-expert scale factor?", "",
+    lines = ["# Reviewer-requested checks: is response strength just one per-expert scale factor?", "",
              "## 1. Spectrum of the experts x categories response-strength matrix", "",
              "| Layer | Top-1 share (raw) | Effective rank (raw) | Top-1 share (scale removed) | "
              "Effective rank (scale removed) |", "|---|---|---|---|---|"]

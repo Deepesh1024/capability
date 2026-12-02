@@ -62,7 +62,7 @@ significant in any layer (+0.02 to +0.11, p ≥ 0.07).
 
 ## Addendum (exploratory, added after the pre-registered analysis)
 
-Found while answering the Interp4Science reviews: the profile test turns the **target** into
+Found while answering reviewer-requested checks: the profile test turns the **target** into
 per-expert shares but compared it with **predictors and routing controls on their raw scale**.
 Response strength is almost entirely one per-expert scale factor (top singular value
 99.3–99.8% of the matrix, effective rank ≈ 1.0), so the mismatch distorted the per-category
@@ -98,7 +98,7 @@ Other predictors beyond routing with Holm p < 0.05: `rw_norm` and `routed_contri
 (layers 12–13), `uniqueness_dir` (12–15), `uniqueness_rw` (13–15). Under the corrected
 analysis layer 15 is no longer an exception.
 
-### Reviewer checks (KQDt #2)
+### Reviewer-requested checks
 
 - **Not one scale factor.** Removing each expert's scale leaves an effective rank of 4–5.3,
   and that category-specific part predicts the pruning fingerprint beyond routing in every
