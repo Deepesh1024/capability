@@ -1,0 +1,21 @@
+% Hand-written summary of evidence status and test settings.
+\begin{table}[t]
+\centering\footnotesize
+\caption{Status of each kind of evidence and the settings of its test. Permutation $p$-values cannot be smaller than $1/(m+1)$ before correction; values at that floor mean ``smaller than the test can resolve'', not an exact value.}
+\label{tab:levels}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{p{4.2cm}p{2.0cm}p{3.6cm}p{3.5cm}}
+\toprule
+Evidence & Status & Test & Correction \\
+\midrule
+Response strength beyond routing (SW, M1, M2) & Confirmatory & expert permutation, $m=2{,}000$ & Holm over layers of one model \\
+Shared experts (S1, S2) & Confirmatory, with a noise caveat & counts against registered thresholds & none (counts) \\
+FP8 check (F1) & Confirmatory, designed after M2 & as M1 & Holm over 3 layers \\
+Local removal effect (SU1--SU3) & Registered, committed after runs & as M1; SU3 sign-flip by expert & Holm over layers (SU1, SU2) \\
+Local contribution (\texttt{drop\_sq}) & Exploratory; fails the routing-only control, descriptive only & expert permutation, $m=20{,}000$ & Holm over layers of one model \\
+Both halves, intervals, $z$ & Exploratory & as above, per half; expert bootstrap & Holm per half \\
+Held-out prediction & Exploratory & fold-safe 5-fold, 20 repeats; sign-flip & none (per layer) \\
+Negative controls and robustness & Exploratory, list fixed before running except where stated & as stated in Appendix~\ref{app:robust} & Holm over layers \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,19 @@
+% Hand-written. Descriptions of prior work are based on the papers' abstracts and the parts read; check before submission.
+\begin{table}[t]
+\centering\footnotesize
+\caption{How this paper differs from the closest prior work. Descriptions of prior work are summaries, not reanalyses.}
+\label{tab:positioning}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{p{2.2cm}p{3.4cm}p{3.4cm}p{4.3cm}}
+\toprule
+ & Routing analyses \cite{committee,myth} & Causal audit \cite{causalaudit} & This paper \\
+\midrule
+Intervention & none (routing statistics) & one expert ablated per token position & one expert removed, router re-chooses \\
+Outcome & routing mass and overlap & per-token loss change (WikiText-2) & KL per category, normalised to a profile \\
+Unit & domains, layers & token positions & expert $\times$ category \\
+Question & does routing reflect domains? & do observational metrics predict damage? & what predicts \emph{where} damage falls, beyond routing? \\
+Beyond routing & not tested & not tested & residualised on five routing controls, with negative controls \\
+Models & OLMoE, Qwen3, DeepSeek-V2-Lite and others & OLMoE, Qwen1.5-MoE, DeepSeek-V2-Lite & these five: OLMoE, Qwen1.5-MoE, DeepSeek-V2-Lite, gpt-oss-20b, Qwen3 \\
+\bottomrule
+\end{tabular}
+\end{table}

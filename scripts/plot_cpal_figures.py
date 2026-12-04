@@ -66,7 +66,7 @@ def main():
         b.plot(r1, y, "o", color=BLUE, ms=4.5, label="+ response" if i == 0 else None, zorder=4)
         b.plot(r2, y, "s", color=AQUA, ms=5, label="+ local contribution" if i == 0 else None, zorder=2)
     a.set_yticks(range(5), list(NAMES.values())[::-1])
-    for q, t in ((a, "(a) Single predictors, pooled profile"), (b, "(b) Held-out experts, 5-fold")):
+    for q, t in ((a, "(a) Single predictors, pooled profile"), (b, "(b) Held-out experts, fold-safe 5-fold")):
         q.set_title(t, loc="left")
         q.set_xlabel("Mean score over layers")
         q.grid(axis="x", color="#e6e5e1", lw=.5)
