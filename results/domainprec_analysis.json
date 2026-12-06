@@ -1,0 +1,46 @@
+{
+ "L1 uniform4_loud vs uniform4 (all items)": {
+  "mean_diff": 0.017054617189777282,
+  "p": 9.999000099990002e-05
+ },
+ "D1 math: tiered vs prune (target)": {
+  "mean_diff": 0.28373229050973897,
+  "p": 9.999000099990002e-05
+ },
+ "D2 math: tiered vs prune (other)": {
+  "mean_diff": 0.5361675656131043,
+  "p": 9.999000099990002e-05
+ },
+ "D3 math: tiered vs random (target)": {
+  "mean_diff": 0.0356844857353329,
+  "p": 9.999000099990002e-05
+ },
+ "D4 math: tiered vs uniform8 (target)": {
+  "mean_diff": -0.00850774418702349,
+  "p": 9.999000099990002e-05
+ },
+ "L2 math: tiered_loud vs tiered (target)": {
+  "mean_diff": 0.006454262752202339,
+  "p": 9.999000099990002e-05
+ },
+ "D1 code: tiered vs prune (target)": {
+  "mean_diff": 0.12933596061172345,
+  "p": 9.999000099990002e-05
+ },
+ "D2 code: tiered vs prune (other)": {
+  "mean_diff": 0.6573274881659069,
+  "p": 9.999000099990002e-05
+ },
+ "D3 code: tiered vs random (target)": {
+  "mean_diff": 0.012193968930996087,
+  "p": 9.999000099990002e-05
+ },
+ "D4 code: tiered vs uniform8 (target)": {
+  "mean_diff": -0.060701919097307135,
+  "p": 9.999000099990002e-05
+ },
+ "L2 code: tiered_loud vs tiered (target)": {
+  "mean_diff": 0.004828598712155798,
+  "p": 9.999000099990002e-05
+ }
+}

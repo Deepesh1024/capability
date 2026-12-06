@@ -1,0 +1,174 @@
+{
+ "law": {
+  "tests": {
+   "MP1 tiered vs prune (target)": {
+    "mean_diff": 0.5869740079215262,
+    "p": 9.999000099990002e-05
+   },
+   "MP2 tiered vs prune (other domains)": {
+    "mean_diff": 0.8213904813035495,
+    "p": 9.999000099990002e-05
+   },
+   "MP3 tiered vs random (target)": {
+    "mean_diff": -0.013501162987571053,
+    "p": 9.999000099990002e-05
+   },
+   "MP4 tiered vs uniform 8-bit (target)": {
+    "mean_diff": -0.05831189945638471,
+    "p": 9.999000099990002e-05
+   },
+   "8-bit rule: two_tier vs tiered (target)": {
+    "mean_diff": -2.0850857254117727e-06,
+    "p": 0.9718028197180282
+   }
+  },
+  "conditions": {
+   "tiered": {
+    "memory": 0.6638336181640625,
+    "kl_target": 0.05968959032907151,
+    "kl_other": 0.081368945306167,
+    "acc_target": 0.484375,
+    "acc_other": 0.4826388888888889
+   },
+   "two_tier": {
+    "memory": 0.703094482421875,
+    "kl_target": 0.05969167541479692,
+    "kl_other": 0.08139849123997717,
+    "acc_target": 0.46875,
+    "acc_other": 0.4930555555555556
+   },
+   "prune": {
+    "memory": 0.6650390625,
+    "kl_target": 0.6466635982505977,
+    "kl_other": 0.9027594266097165,
+    "acc_target": 0.375,
+    "acc_other": 0.3663194444444444
+   },
+   "random_s0": {
+    "memory": 0.6638336181640625,
+    "kl_target": 0.054592256201431155,
+    "kl_other": 0.0700922212886831,
+    "acc_target": 0.453125,
+    "acc_other": 0.5069444444444444
+   },
+   "random_s1": {
+    "memory": 0.6638336181640625,
+    "kl_target": 0.012467527041735593,
+    "kl_other": 0.014057383208031146,
+    "acc_target": 0.5,
+    "acc_other": 0.4965277777777778
+   },
+   "random_s2": {
+    "memory": 0.6638336181640625,
+    "kl_target": 0.07150549878133461,
+    "kl_other": 0.0901434703458411,
+    "acc_target": 0.453125,
+    "acc_other": 0.4965277777777778
+   },
+   "uniform8": {
+    "memory": 0.515625,
+    "kl_target": 0.0013776908726867987,
+    "kl_other": 0.0013730105046205507,
+    "acc_target": 0.515625,
+    "acc_other": 0.4982638888888889
+   },
+   "uniform4": {
+    "memory": 0.265625,
+    "kl_target": 0.08342221734346822,
+    "kl_other": 0.1035069858124997,
+    "acc_target": 0.484375,
+    "acc_other": 0.5034722222222222
+   }
+  },
+  "original_acc": {
+   "target": 0.515625,
+   "other": 0.4982638888888889
+  }
+ },
+ "math": {
+  "tests": {
+   "MP1 tiered vs prune (target)": {
+    "mean_diff": 0.3214457380854583,
+    "p": 9.999000099990002e-05
+   },
+   "MP2 tiered vs prune (other domains)": {
+    "mean_diff": 0.9494216025458526,
+    "p": 9.999000099990002e-05
+   },
+   "MP3 tiered vs random (target)": {
+    "mean_diff": 0.06883656386222962,
+    "p": 9.999000099990002e-05
+   },
+   "MP4 tiered vs uniform 8-bit (target)": {
+    "mean_diff": -0.003058691064325103,
+    "p": 9.999000099990002e-05
+   },
+   "8-bit rule: two_tier vs tiered (target)": {
+    "mean_diff": -1.4846766134724021e-05,
+    "p": 0.7191280871912809
+   }
+  },
+  "conditions": {
+   "tiered": {
+    "memory": 0.5810089111328125,
+    "kl_target": 0.004451095239346614,
+    "kl_other": 0.009455055581687096,
+    "acc_target": 0.296875,
+    "acc_other": 0.5260416666666666
+   },
+   "two_tier": {
+    "memory": 0.5876312255859375,
+    "kl_target": 0.004465942005481338,
+    "kl_other": 0.009448564756086044,
+    "acc_target": 0.3125,
+    "acc_other": 0.5225694444444444
+   },
+   "prune": {
+    "memory": 0.5810546875,
+    "kl_target": 0.3258968333248049,
+    "kl_other": 0.9588766581275396,
+    "acc_target": 0.28125,
+    "acc_other": 0.3576388888888889
+   },
+   "random_s0": {
+    "memory": 0.5810089111328125,
+    "kl_target": 0.0952133791288361,
+    "kl_other": 0.08449500449933112,
+    "acc_target": 0.328125,
+    "acc_other": 0.5260416666666666
+   },
+   "random_s1": {
+    "memory": 0.5810089111328125,
+    "kl_target": 0.013509821350453421,
+    "kl_other": 0.013883090681499906,
+    "acc_target": 0.3125,
+    "acc_other": 0.5225694444444444
+   },
+   "random_s2": {
+    "memory": 0.5810089111328125,
+    "kl_target": 0.11113977682543918,
+    "kl_other": 0.09463567308719373,
+    "acc_target": 0.328125,
+    "acc_other": 0.5173611111111112
+   },
+   "uniform8": {
+    "memory": 0.515625,
+    "kl_target": 0.001392404175021511,
+    "kl_other": 0.001371375693250027,
+    "acc_target": 0.296875,
+    "acc_other": 0.5225694444444444
+   },
+   "uniform4": {
+    "memory": 0.265625,
+    "kl_target": 0.11597601033281535,
+    "kl_other": 0.09988989770257224,
+    "acc_target": 0.296875,
+    "acc_other": 0.5243055555555556
+   }
+  },
+  "original_acc": {
+   "target": 0.296875,
+   "other": 0.5225694444444444
+  }
+ }
+}

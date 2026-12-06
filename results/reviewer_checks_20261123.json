@@ -1,0 +1,167 @@
+{
+ "8": {
+  "spectrum_raw": {
+   "top1_share": 0.9978228086672432,
+   "top3_share": 0.9994635150391608,
+   "effective_rank": 1.018629432781341
+  },
+  "spectrum_scale_removed": {
+   "top1_share": 0.5608507914527868,
+   "top3_share": 0.8495452999056263,
+   "effective_rank": 4.04885255965108
+  },
+  "profile": {
+   "forced_norm": {
+    "beyond_routing": 0.14810606060606063,
+    "p_perm": 0.00399800099950025
+   },
+   "scale_removed": {
+    "beyond_routing": 0.353219696969697,
+    "p_perm": 0.0004997501249375312
+   },
+   "rank1_removed": {
+    "beyond_routing": 0.3520833333333333,
+    "p_perm": 0.0004997501249375312
+   }
+  },
+  "total": {
+   "usage": 0.40453296703296704,
+   "share": 0.6983058608058607,
+   "mean_norm": 0.4043498168498168,
+   "mean_norm_partial": 0.19276036943634853,
+   "mean_norm_partial_p": 0.13143428285857073
+  }
+ },
+ "12": {
+  "spectrum_raw": {
+   "top1_share": 0.9930240064597563,
+   "top3_share": 0.9981971286074658,
+   "effective_rank": 1.0531010127549756
+  },
+  "spectrum_scale_removed": {
+   "top1_share": 0.46207773316092776,
+   "top3_share": 0.8403961014334208,
+   "effective_rank": 4.54421208699591
+  },
+  "profile": {
+   "forced_norm": {
+    "beyond_routing": 0.29507575757575755,
+    "p_perm": 0.0004997501249375312
+   },
+   "scale_removed": {
+    "beyond_routing": 0.20662878787878788,
+    "p_perm": 0.0004997501249375312
+   },
+   "rank1_removed": {
+    "beyond_routing": 0.2081439393939394,
+    "p_perm": 0.0004997501249375312
+   }
+  },
+  "total": {
+   "usage": 0.3128205128205128,
+   "share": 0.4548076923076923,
+   "mean_norm": 0.42751831501831494,
+   "mean_norm_partial": 0.34317182894729165,
+   "mean_norm_partial_p": 0.0079960019990005
+  }
+ },
+ "13": {
+  "spectrum_raw": {
+   "top1_share": 0.9930334242056337,
+   "top3_share": 0.9974387393059082,
+   "effective_rank": 1.0543397111796289
+  },
+  "spectrum_scale_removed": {
+   "top1_share": 0.4927434071762333,
+   "top3_share": 0.7686146603039334,
+   "effective_rank": 4.906387965788926
+  },
+  "profile": {
+   "forced_norm": {
+    "beyond_routing": 0.26666666666666666,
+    "p_perm": 0.0004997501249375312
+   },
+   "scale_removed": {
+    "beyond_routing": 0.2553030303030303,
+    "p_perm": 0.0004997501249375312
+   },
+   "rank1_removed": {
+    "beyond_routing": 0.2577651515151515,
+    "p_perm": 0.0004997501249375312
+   }
+  },
+  "total": {
+   "usage": 0.42106227106227095,
+   "share": 0.6923992673992673,
+   "mean_norm": 0.5829212454212453,
+   "mean_norm_partial": 0.30985620569657835,
+   "mean_norm_partial_p": 0.015492253873063468
+  }
+ },
+ "14": {
+  "spectrum_raw": {
+   "top1_share": 0.9947451569492054,
+   "top3_share": 0.9981182448185225,
+   "effective_rank": 1.042439165645213
+  },
+  "spectrum_scale_removed": {
+   "top1_share": 0.4145343442375498,
+   "top3_share": 0.7780949745245979,
+   "effective_rank": 5.304851889605009
+  },
+  "profile": {
+   "forced_norm": {
+    "beyond_routing": 0.17689393939393938,
+    "p_perm": 0.0004997501249375312
+   },
+   "scale_removed": {
+    "beyond_routing": 0.26931818181818185,
+    "p_perm": 0.0004997501249375312
+   },
+   "rank1_removed": {
+    "beyond_routing": 0.26742424242424245,
+    "p_perm": 0.0004997501249375312
+   }
+  },
+  "total": {
+   "usage": 0.3641483516483516,
+   "share": 0.5693223443223443,
+   "mean_norm": 0.46611721611721607,
+   "mean_norm_partial": 0.32940069011156464,
+   "mean_norm_partial_p": 0.009995002498750625
+  }
+ },
+ "15": {
+  "spectrum_raw": {
+   "top1_share": 0.9974821511496343,
+   "top3_share": 0.999376949626269,
+   "effective_rank": 1.0214850644213733
+  },
+  "spectrum_scale_removed": {
+   "top1_share": 0.47011104111446056,
+   "top3_share": 0.832136116359948,
+   "effective_rank": 4.586631640216194
+  },
+  "profile": {
+   "forced_norm": {
+    "beyond_routing": 0.04886363636363635,
+    "p_perm": 0.31084457771114443
+   },
+   "scale_removed": {
+    "beyond_routing": 0.22518939393939394,
+    "p_perm": 0.0004997501249375312
+   },
+   "rank1_removed": {
+    "beyond_routing": 0.2251893939393939,
+    "p_perm": 0.0004997501249375312
+   }
+  },
+  "total": {
+   "usage": 0.39253663003663,
+   "share": 0.6088827838827838,
+   "mean_norm": 0.4004578754578754,
+   "mean_norm_partial": 0.2302179131237263,
+   "mean_norm_partial_p": 0.06646676661669165
+  }
+ }
+}

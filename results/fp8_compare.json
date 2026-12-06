@@ -1,0 +1,26 @@
+{
+ "4": {
+  "damage_split_half_ref": 0.39337121212121207,
+  "damage_bound_ref": 0.6271931218701399,
+  "damage_agreement": 0.8757575757575757,
+  "total_damage_ratio": 1.9615026611444524,
+  "forced_norm_split_half_ref": 0.6613636363636364,
+  "forced_norm_agreement": 0.9922348484848486
+ },
+ "8": {
+  "damage_split_half_ref": 0.39791666666666664,
+  "damage_bound_ref": 0.6308063622591854,
+  "damage_agreement": 0.8755681818181817,
+  "total_damage_ratio": 1.4306926049340665,
+  "forced_norm_split_half_ref": 0.6020833333333334,
+  "forced_norm_agreement": 0.9916666666666667
+ },
+ "12": {
+  "damage_split_half_ref": 0.508901515151515,
+  "damage_bound_ref": 0.713373335043801,
+  "damage_agreement": 0.956060606060606,
+  "total_damage_ratio": 1.2979347461901811,
+  "forced_norm_split_half_ref": 0.6869318181818183,
+  "forced_norm_agreement": 0.9954545454545455
+ }
+}

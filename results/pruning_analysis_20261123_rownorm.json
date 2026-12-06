@@ -1,0 +1,477 @@
+{
+ "8": {
+  "ceiling": {
+   "raw": {
+    "score": 0.4492424242424242,
+    "bound": 0.6702554917659566,
+    "p_perm": 0.001996007984031936
+   },
+   "beyond_routing": {
+    "score": 0.14905303030303033,
+    "bound": 0.3860738663818497,
+    "p_perm": 0.001996007984031936
+   }
+  },
+  "predictors": {
+   "forced_norm": {
+    "raw": {
+     "score_halves": 0.5230113636363636,
+     "score_pooled": 0.6507575757575756,
+     "p_perm": 0.0004997501249375312
+    },
+    "beyond_routing": {
+     "score_halves": 0.22642045454545454,
+     "score_pooled": 0.353219696969697,
+     "p_perm": 0.0004997501249375312
+    }
+   },
+   "uniqueness_dir": {
+    "raw": {
+     "score_halves": -0.17746212121212118,
+     "score_pooled": -0.17632575757575758,
+     "p_perm": 0.0004997501249375312
+    },
+    "beyond_routing": {
+     "score_halves": 0.02992424242424242,
+     "score_pooled": 0.07916666666666668,
+     "p_perm": 0.08295852073963018
+    }
+   },
+   "usage": {
+    "raw": {
+     "score_halves": 0.6153409090909091,
+     "score_pooled": 0.7238636363636364,
+     "p_perm": 0.0004997501249375312
+    }
+   },
+   "share": {
+    "raw": {
+     "score_halves": 0.5597537878787879,
+     "score_pooled": 0.6714015151515151,
+     "p_perm": 0.0004997501249375312
+    }
+   },
+   "rw_norm": {
+    "raw": {
+     "score_halves": 0.44431818181818183,
+     "score_pooled": 0.5598484848484848,
+     "p_perm": 0.0004997501249375312
+    },
+    "beyond_routing": {
+     "score_halves": 0.2174242424242424,
+     "score_pooled": 0.3496212121212121,
+     "p_perm": 0.0004997501249375312
+    }
+   },
+   "routed_contribution": {
+    "raw": {
+     "score_halves": 0.6122159090909092,
+     "score_pooled": 0.7471590909090909,
+     "p_perm": 0.0004997501249375312
+    },
+    "beyond_routing": {
+     "score_halves": 0.22083333333333335,
+     "score_pooled": 0.3388257575757576,
+     "p_perm": 0.0004997501249375312
+    }
+   },
+   "uniqueness_rw": {
+    "raw": {
+     "score_halves": -0.19602272727272727,
+     "score_pooled": -0.21287878787878786,
+     "p_perm": 0.0004997501249375312
+    },
+    "beyond_routing": {
+     "score_halves": 0.010890151515151516,
+     "score_pooled": 0.03825757575757577,
+     "p_perm": 0.3933033483258371
+    }
+   }
+  },
+  "row_normalize": true
+ },
+ "12": {
+  "ceiling": {
+   "raw": {
+    "score": 0.4632575757575757,
+    "bound": 0.6806302783138403,
+    "p_perm": 0.001996007984031936
+   },
+   "beyond_routing": {
+    "score": 0.1424242424242424,
+    "bound": 0.3773913650631694,
+    "p_perm": 0.001996007984031936
+   }
+  },
+  "predictors": {
+   "forced_norm": {
+    "raw": {
+     "score_halves": 0.5714015151515152,
+     "score_pooled": 0.696969696969697,
+     "p_perm": 0.0004997501249375312
+    },
+    "beyond_routing": {
+     "score_halves": 0.1816287878787879,
+     "score_pooled": 0.20662878787878788,
+     "p_perm": 0.0004997501249375312,
+     "p_holm": 0.009995002498750623
+    }
+   },
+   "uniqueness_dir": {
+    "raw": {
+     "score_halves": -0.02178030303030302,
+     "score_pooled": -0.01174242424242425,
+     "p_perm": 0.8140929535232384
+    },
+    "beyond_routing": {
+     "score_halves": 0.08778409090909091,
+     "score_pooled": 0.14602272727272728,
+     "p_perm": 0.0004997501249375312,
+     "p_holm": 0.009995002498750623
+    }
+   },
+   "usage": {
+    "raw": {
+     "score_halves": 0.603314393939394,
+     "score_pooled": 0.7166666666666667,
+     "p_perm": 0.0004997501249375312
+    }
+   },
+   "share": {
+    "raw": {
+     "score_halves": 0.5770833333333333,
+     "score_pooled": 0.687878787878788,
+     "p_perm": 0.0004997501249375312
+    }
+   },
+   "rw_norm": {
+    "raw": {
+     "score_halves": 0.4675189393939394,
+     "score_pooled": 0.5619318181818183,
+     "p_perm": 0.0004997501249375312
+    },
+    "beyond_routing": {
+     "score_halves": 0.16107954545454545,
+     "score_pooled": 0.1818181818181818,
+     "p_perm": 0.0004997501249375312,
+     "p_holm": 0.009995002498750623
+    }
+   },
+   "routed_contribution": {
+    "raw": {
+     "score_halves": 0.6049242424242424,
+     "score_pooled": 0.7274621212121213,
+     "p_perm": 0.0004997501249375312
+    },
+    "beyond_routing": {
+     "score_halves": 0.17831439393939397,
+     "score_pooled": 0.22159090909090912,
+     "p_perm": 0.0004997501249375312,
+     "p_holm": 0.009995002498750623
+    }
+   },
+   "uniqueness_rw": {
+    "raw": {
+     "score_halves": 0.023863636363636365,
+     "score_pooled": 0.03579545454545455,
+     "p_perm": 0.42978510744627685
+    },
+    "beyond_routing": {
+     "score_halves": 0.05160984848484849,
+     "score_pooled": 0.09109848484848485,
+     "p_perm": 0.033483258370814596,
+     "p_holm": 0.16741629185407297
+    }
+   }
+  },
+  "row_normalize": true
+ },
+ "13": {
+  "ceiling": {
+   "raw": {
+    "score": 0.40662878787878787,
+    "bound": 0.6376745156259483,
+    "p_perm": 0.001996007984031936
+   },
+   "beyond_routing": {
+    "score": 0.11022727272727273,
+    "bound": 0.3320049287695481,
+    "p_perm": 0.013972055888223553
+   }
+  },
+  "predictors": {
+   "forced_norm": {
+    "raw": {
+     "score_halves": 0.5330492424242423,
+     "score_pooled": 0.6009469696969697,
+     "p_perm": 0.0004997501249375312
+    },
+    "beyond_routing": {
+     "score_halves": 0.19725378787878786,
+     "score_pooled": 0.2553030303030303,
+     "p_perm": 0.0004997501249375312,
+     "p_holm": 0.009995002498750623
+    }
+   },
+   "uniqueness_dir": {
+    "raw": {
+     "score_halves": -0.07926136363636363,
+     "score_pooled": -0.10928030303030303,
+     "p_perm": 0.020989505247376312
+    },
+    "beyond_routing": {
+     "score_halves": 0.08513257575757575,
+     "score_pooled": 0.12329545454545456,
+     "p_perm": 0.005497251374312844,
+     "p_holm": 0.03298350824587706
+    }
+   },
+   "usage": {
+    "raw": {
+     "score_halves": 0.6054924242424242,
+     "score_pooled": 0.7153409090909091,
+     "p_perm": 0.0004997501249375312
+    }
+   },
+   "share": {
+    "raw": {
+     "score_halves": 0.5584280303030303,
+     "score_pooled": 0.6729166666666666,
+     "p_perm": 0.0004997501249375312
+    }
+   },
+   "rw_norm": {
+    "raw": {
+     "score_halves": 0.40142045454545455,
+     "score_pooled": 0.45625000000000004,
+     "p_perm": 0.0004997501249375312
+    },
+    "beyond_routing": {
+     "score_halves": 0.1231060606060606,
+     "score_pooled": 0.20037878787878788,
+     "p_perm": 0.0004997501249375312,
+     "p_holm": 0.009995002498750623
+    }
+   },
+   "routed_contribution": {
+    "raw": {
+     "score_halves": 0.5868371212121213,
+     "score_pooled": 0.6884469696969697,
+     "p_perm": 0.0004997501249375312
+    },
+    "beyond_routing": {
+     "score_halves": 0.16628787878787876,
+     "score_pooled": 0.25833333333333336,
+     "p_perm": 0.0004997501249375312,
+     "p_holm": 0.009995002498750623
+    }
+   },
+   "uniqueness_rw": {
+    "raw": {
+     "score_halves": 0.07803030303030303,
+     "score_pooled": 0.09848484848484848,
+     "p_perm": 0.030984507746126936
+    },
+    "beyond_routing": {
+     "score_halves": 0.1090909090909091,
+     "score_pooled": 0.14659090909090908,
+     "p_perm": 0.0009995002498750624,
+     "p_holm": 0.009995002498750623
+    }
+   }
+  },
+  "row_normalize": true
+ },
+ "14": {
+  "ceiling": {
+   "raw": {
+    "score": 0.5060606060606061,
+    "bound": 0.7113793685935839,
+    "p_perm": 0.001996007984031936
+   },
+   "beyond_routing": {
+    "score": 0.17291666666666666,
+    "bound": 0.415832498329155,
+    "p_perm": 0.001996007984031936
+   }
+  },
+  "predictors": {
+   "forced_norm": {
+    "raw": {
+     "score_halves": 0.5005681818181819,
+     "score_pooled": 0.587310606060606,
+     "p_perm": 0.0004997501249375312
+    },
+    "beyond_routing": {
+     "score_halves": 0.2140151515151515,
+     "score_pooled": 0.26931818181818185,
+     "p_perm": 0.0004997501249375312,
+     "p_holm": 0.009995002498750623
+    }
+   },
+   "uniqueness_dir": {
+    "raw": {
+     "score_halves": 0.30767045454545455,
+     "score_pooled": 0.33125,
+     "p_perm": 0.0004997501249375312
+    },
+    "beyond_routing": {
+     "score_halves": 0.1497159090909091,
+     "score_pooled": 0.14090909090909093,
+     "p_perm": 0.001999000499750125,
+     "p_holm": 0.017991004497751123
+    }
+   },
+   "usage": {
+    "raw": {
+     "score_halves": 0.6069128787878788,
+     "score_pooled": 0.7193181818181819,
+     "p_perm": 0.0004997501249375312
+    }
+   },
+   "share": {
+    "raw": {
+     "score_halves": 0.5827651515151515,
+     "score_pooled": 0.6994318181818182,
+     "p_perm": 0.0004997501249375312
+    }
+   },
+   "rw_norm": {
+    "raw": {
+     "score_halves": 0.14289772727272726,
+     "score_pooled": 0.1553030303030303,
+     "p_perm": 0.001999000499750125
+    },
+    "beyond_routing": {
+     "score_halves": 0.02954545454545454,
+     "score_pooled": 0.051515151515151514,
+     "p_perm": 0.24287856071964017,
+     "p_holm": 0.7286356821589205
+    }
+   },
+   "routed_contribution": {
+    "raw": {
+     "score_halves": 0.5853219696969698,
+     "score_pooled": 0.6892045454545455,
+     "p_perm": 0.0004997501249375312
+    },
+    "beyond_routing": {
+     "score_halves": 0.0512310606060606,
+     "score_pooled": 0.0693181818181818,
+     "p_perm": 0.1344327836081959,
+     "p_holm": 0.5377311344327836
+    }
+   },
+   "uniqueness_rw": {
+    "raw": {
+     "score_halves": 0.3630681818181818,
+     "score_pooled": 0.43428030303030296,
+     "p_perm": 0.0004997501249375312
+    },
+    "beyond_routing": {
+     "score_halves": 0.09971590909090909,
+     "score_pooled": 0.13958333333333334,
+     "p_perm": 0.0029985007496251873,
+     "p_holm": 0.020989505247376312
+    }
+   }
+  },
+  "row_normalize": true
+ },
+ "15": {
+  "ceiling": {
+   "raw": {
+    "score": 0.4212121212121212,
+    "bound": 0.6490085679034763,
+    "p_perm": 0.001996007984031936
+   },
+   "beyond_routing": {
+    "score": 0.15928030303030302,
+    "bound": 0.3990993648583057,
+    "p_perm": 0.005988023952095809
+   }
+  },
+  "predictors": {
+   "forced_norm": {
+    "raw": {
+     "score_halves": -0.11969696969696969,
+     "score_pooled": -0.14375,
+     "p_perm": 0.0069965017491254375
+    },
+    "beyond_routing": {
+     "score_halves": 0.17329545454545453,
+     "score_pooled": 0.22518939393939394,
+     "p_perm": 0.0004997501249375312,
+     "p_holm": 0.009995002498750623
+    }
+   },
+   "uniqueness_dir": {
+    "raw": {
+     "score_halves": 0.27708333333333335,
+     "score_pooled": 0.32291666666666663,
+     "p_perm": 0.0004997501249375312
+    },
+    "beyond_routing": {
+     "score_halves": 0.14431818181818182,
+     "score_pooled": 0.1518939393939394,
+     "p_perm": 0.0024987506246876563,
+     "p_holm": 0.01999000499750125
+    }
+   },
+   "usage": {
+    "raw": {
+     "score_halves": 0.547253787878788,
+     "score_pooled": 0.6672348484848485,
+     "p_perm": 0.0004997501249375312
+    }
+   },
+   "share": {
+    "raw": {
+     "score_halves": 0.5457386363636363,
+     "score_pooled": 0.6660984848484848,
+     "p_perm": 0.0004997501249375312
+    }
+   },
+   "rw_norm": {
+    "raw": {
+     "score_halves": -0.3794507575757576,
+     "score_pooled": -0.46212121212121215,
+     "p_perm": 0.0004997501249375312
+    },
+    "beyond_routing": {
+     "score_halves": 0.023484848484848483,
+     "score_pooled": 0.015719696969696974,
+     "p_perm": 0.7526236881559221,
+     "p_holm": 1.0
+    }
+   },
+   "routed_contribution": {
+    "raw": {
+     "score_halves": 0.48816287878787884,
+     "score_pooled": 0.5803030303030303,
+     "p_perm": 0.0004997501249375312
+    },
+    "beyond_routing": {
+     "score_halves": -0.02054924242424242,
+     "score_pooled": -0.006439393939393939,
+     "p_perm": 0.8780609695152424,
+     "p_holm": 1.0
+    }
+   },
+   "uniqueness_rw": {
+    "raw": {
+     "score_halves": 0.399905303030303,
+     "score_pooled": 0.4994318181818182,
+     "p_perm": 0.0004997501249375312
+    },
+    "beyond_routing": {
+     "score_halves": 0.14914772727272727,
+     "score_pooled": 0.21969696969696967,
+     "p_perm": 0.0004997501249375312,
+     "p_holm": 0.009995002498750623
+    }
+   }
+  },
+  "row_normalize": true
+ }
+}

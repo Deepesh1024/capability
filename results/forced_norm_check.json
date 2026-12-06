@@ -1,0 +1,212 @@
+{
+ "olmoe": {
+  "1": {
+   "experts": 64,
+   "reliability": 0.5054924242424242,
+   "reliability_beyond_routing": 0.3770833333333333,
+   "overlap_with_usage": 0.5335227272727272,
+   "room_beyond_routing": 0.10151515151515152,
+   "forced_norm_beyond_routing": 0.14962121212121213
+  },
+  "4": {
+   "experts": 64,
+   "reliability": 0.6613636363636364,
+   "reliability_beyond_routing": 0.24715909090909088,
+   "overlap_with_usage": 0.7335227272727273,
+   "room_beyond_routing": 0.04337121212121212,
+   "forced_norm_beyond_routing": 0.13560606060606062
+  },
+  "7": {
+   "experts": 64,
+   "reliability": 0.5571969696969697,
+   "reliability_beyond_routing": 0.23882575757575755,
+   "overlap_with_usage": 0.6664772727272728,
+   "room_beyond_routing": 0.10473484848484849,
+   "forced_norm_beyond_routing": 0.09933712121212121
+  },
+  "9": {
+   "experts": 64,
+   "reliability": 0.6229166666666666,
+   "reliability_beyond_routing": 0.3412878787878788,
+   "overlap_with_usage": 0.6660984848484848,
+   "room_beyond_routing": 0.22575757575757577,
+   "forced_norm_beyond_routing": 0.2751893939393939
+  },
+  "11": {
+   "experts": 64,
+   "reliability": 0.6458333333333333,
+   "reliability_beyond_routing": 0.33295454545454545,
+   "overlap_with_usage": 0.6462121212121212,
+   "room_beyond_routing": 0.13522727272727275,
+   "forced_norm_beyond_routing": 0.1789772727272727
+  }
+ },
+ "qwen15": {
+  "0": {
+   "experts": 60,
+   "reliability": 0.521010101010101,
+   "reliability_beyond_routing": 0.48383838383838373,
+   "overlap_with_usage": -0.06565656565656566,
+   "room_beyond_routing": 0.11434343434343434,
+   "forced_norm_beyond_routing": 0.20363636363636362
+  },
+  "6": {
+   "experts": 60,
+   "reliability": 0.6880808080808081,
+   "reliability_beyond_routing": 0.48666666666666675,
+   "overlap_with_usage": 0.32343434343434335,
+   "room_beyond_routing": 0.22363636363636363,
+   "forced_norm_beyond_routing": 0.32878787878787874
+  },
+  "12": {
+   "experts": 60,
+   "reliability": 0.6909090909090909,
+   "reliability_beyond_routing": 0.5329292929292929,
+   "overlap_with_usage": 0.3195959595959596,
+   "room_beyond_routing": 0.20727272727272725,
+   "forced_norm_beyond_routing": 0.2514141414141414
+  },
+  "18": {
+   "experts": 60,
+   "reliability": 0.7284848484848485,
+   "reliability_beyond_routing": 0.6791919191919192,
+   "overlap_with_usage": 0.18767676767676766,
+   "room_beyond_routing": 0.23616161616161618,
+   "forced_norm_beyond_routing": 0.33515151515151514
+  },
+  "23": {
+   "experts": 60,
+   "reliability": 0.7260606060606062,
+   "reliability_beyond_routing": 0.6581818181818182,
+   "overlap_with_usage": -0.002424242424242425,
+   "room_beyond_routing": 0.27535353535353535,
+   "forced_norm_beyond_routing": 0.31434343434343437
+  }
+ },
+ "dsv2lite": {
+  "1": {
+   "experts": 64,
+   "reliability": 0.7185606060606061,
+   "reliability_beyond_routing": 0.6267045454545455,
+   "overlap_with_usage": 0.4647727272727272,
+   "room_beyond_routing": 0.26401515151515154,
+   "forced_norm_beyond_routing": 0.26202651515151515
+  },
+  "7": {
+   "experts": 64,
+   "reliability": 0.6219696969696971,
+   "reliability_beyond_routing": 0.45662878787878786,
+   "overlap_with_usage": 0.6011363636363637,
+   "room_beyond_routing": 0.21306818181818182,
+   "forced_norm_beyond_routing": 0.28702651515151517
+  },
+  "13": {
+   "experts": 64,
+   "reliability": 0.7433712121212122,
+   "reliability_beyond_routing": 0.6195075757575759,
+   "overlap_with_usage": 0.38295454545454544,
+   "room_beyond_routing": 0.27689393939393936,
+   "forced_norm_beyond_routing": 0.26590909090909093
+  },
+  "20": {
+   "experts": 64,
+   "reliability": 0.7393939393939394,
+   "reliability_beyond_routing": 0.6723484848484849,
+   "overlap_with_usage": 0.25037878787878787,
+   "room_beyond_routing": 0.33352272727272725,
+   "forced_norm_beyond_routing": 0.3240530303030303
+  },
+  "26": {
+   "experts": 64,
+   "reliability": 0.6986742424242425,
+   "reliability_beyond_routing": 0.6462121212121212,
+   "overlap_with_usage": 0.31799242424242424,
+   "room_beyond_routing": 0.2212121212121212,
+   "forced_norm_beyond_routing": 0.19886363636363635
+  }
+ },
+ "gptoss": {
+  "0": {
+   "experts": 32,
+   "reliability": 0.5950757575757576,
+   "reliability_beyond_routing": 0.4424242424242424,
+   "overlap_with_usage": 0.5049242424242424,
+   "room_beyond_routing": 0.12196969696969698,
+   "forced_norm_beyond_routing": 0.12064393939393941
+  },
+  "6": {
+   "experts": 32,
+   "reliability": 0.5905303030303031,
+   "reliability_beyond_routing": 0.3659090909090909,
+   "overlap_with_usage": 0.6087121212121211,
+   "room_beyond_routing": 0.08674242424242426,
+   "forced_norm_beyond_routing": -0.11363636363636363
+  },
+  "12": {
+   "experts": 32,
+   "reliability": 0.7056818181818182,
+   "reliability_beyond_routing": 0.38863636363636367,
+   "overlap_with_usage": 0.7257575757575758,
+   "room_beyond_routing": 0.16818181818181815,
+   "forced_norm_beyond_routing": -0.0693181818181818
+  },
+  "18": {
+   "experts": 32,
+   "reliability": 0.7204545454545455,
+   "reliability_beyond_routing": 0.678030303030303,
+   "overlap_with_usage": 0.2140151515151515,
+   "room_beyond_routing": 0.045075757575757575,
+   "forced_norm_beyond_routing": 0.0740530303030303
+  },
+  "23": {
+   "experts": 32,
+   "reliability": 0.5757575757575757,
+   "reliability_beyond_routing": 0.48295454545454547,
+   "overlap_with_usage": -0.19128787878787878,
+   "room_beyond_routing": 0.05568181818181818,
+   "forced_norm_beyond_routing": -0.07045454545454546
+  }
+ },
+ "qwen3": {
+  "0": {
+   "experts": 128,
+   "reliability": 0.5637310606060606,
+   "reliability_beyond_routing": 0.4427083333333333,
+   "overlap_with_usage": 0.490625,
+   "room_beyond_routing": 0.22234848484848485,
+   "forced_norm_beyond_routing": -0.008428030303030305
+  },
+  "12": {
+   "experts": 128,
+   "reliability": 0.547253787878788,
+   "reliability_beyond_routing": 0.3759469696969697,
+   "overlap_with_usage": 0.5273674242424242,
+   "room_beyond_routing": 0.20359848484848486,
+   "forced_norm_beyond_routing": -9.469696969697378e-05
+  },
+  "24": {
+   "experts": 128,
+   "reliability": 0.5057765151515152,
+   "reliability_beyond_routing": 0.3452651515151515,
+   "overlap_with_usage": 0.4356060606060606,
+   "room_beyond_routing": 0.14583333333333331,
+   "forced_norm_beyond_routing": 0.0009943181818181848
+  },
+  "36": {
+   "experts": 128,
+   "reliability": 0.5683712121212121,
+   "reliability_beyond_routing": 0.5150568181818181,
+   "overlap_with_usage": 0.30587121212121215,
+   "room_beyond_routing": 0.1588068181818182,
+   "forced_norm_beyond_routing": -0.038825757575757576
+  },
+  "47": {
+   "experts": 128,
+   "reliability": 0.6553030303030303,
+   "reliability_beyond_routing": 0.650189393939394,
+   "overlap_with_usage": 0.16676136363636362,
+   "room_beyond_routing": 0.31349431818181817,
+   "forced_norm_beyond_routing": 0.07722537878787879
+  }
+ }
+}
