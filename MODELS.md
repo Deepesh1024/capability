@@ -89,7 +89,7 @@ Each estimate is replaced by the forward time the smoke test prints.
 ## Running on the VM
 
 ```bash
-cd /home/ubuntu/DEEPESH/capability && git pull
+cd capability && git pull
 SMOKE_ONLY=1 bash scripts/run_models.sh qwen15
 SMOKE_ONLY=1 bash scripts/run_models.sh dsv2lite
 ```

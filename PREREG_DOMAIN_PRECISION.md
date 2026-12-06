@@ -23,7 +23,7 @@ Calibration sets the plan; evaluation measures it. They never share a split or a
 |---|---|---|
 | Math | GSM8K train (question + worked answer) | GSM8K test (500), MATH test (500, 7 subjects; problem + solution) |
 | Code | CodeParrot clean-valid Python files | MBPP test (500; task + code), HumanEval (all 164; prompt + solution) |
-| General | WikiText-2 train (paragraphs ≥ 400 characters) | WikiText-2 test, CARE-COM protocol (128 chunks × 512 tokens) |
+| General | WikiText-2 train (paragraphs ≥ 400 characters) | WikiText-2 test, a standard protocol (128 chunks × 512 tokens) |
 
 Texts are truncated to 512 tokens. Every sampled row is listed in `data_manifest.json`.
 

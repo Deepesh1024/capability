@@ -1,12 +1,12 @@
 # capability — measuring what MoE experts (and dense MLP units) do
 
 A clean, standalone package for testing new **capability factors**. It does not
-import or modify anything in `CARE-MoE/Experiments-V3`; it only *reads* the
+import or modify anything in an earlier, separate experiment repository; it only *reads* the
 Oracle merge-KL matrices there to validate against.
 
 ## Why this exists
 
-The audit of Experiments-V3 found that the original capability vector Cᵢ shows
+The audit of the earlier experiment repository found that the original capability vector Cᵢ shows
 no detectable rank correlation with merge damage (ρ = −0.03 / 0.06), while
 routing usage (ρ ≈ 0.56–0.77) and routing-weighted output distance (ρ ≈ 0.84 on
 substitution damage) do. Cᵢ has two fixable design flaws:
@@ -34,7 +34,7 @@ its predictive value. All factors are tested **after controlling for usage**.
 
 **Which usage?** The control must be measured on the same text as the target.
 The Oracle merge KL was measured on WikiText-2, so `run_validate.py` controls for
-WikiText routing frequency (Experiments-V3 exp1) by default
+WikiText routing frequency (the earlier experiment repository exp1) by default
 (`--usage-source wikitext`). Probe usage (MMLU/ARC) is nearly unrelated to it
 (Spearman −0.29 to +0.12 across layers) and is a much weaker control.
 
@@ -89,7 +89,7 @@ capfactors/axis_analysis.py  "which categories" profile test and total-damage te
 scripts/run_profiles.py  GPU: profiles for chosen layers
 scripts/run_ablation.py  GPU: ablation damage for one layer
 scripts/run_merge_damage.py  GPU: per-axis merge damage for random pairs in one layer
-scripts/run_validate.py  laptop: tests factors against Experiments-V3 Oracle KL
+scripts/run_validate.py  laptop: tests factors against the earlier experiment repository Oracle KL
 scripts/run_validate_merge.py  laptop: analyses per-axis merge damage
 tests/                   20 tests on tiny random OLMoE / Llama models (CPU, no downloads)
 ```
@@ -138,7 +138,7 @@ multiple comparisons.
 ## Caveats
 
 - The Oracle KL target merges a pair **in one layer** on WikiText-2 *train*
-  text (Experiments-V3 exp1); the probes are MMLU / ARC. A factor can describe
+  text (the earlier experiment repository exp1); the probes are MMLU / ARC. A factor can describe
   probe behaviour well and still not predict WikiText merge damage.
 - Probes come from the MMLU / ARC **test** splits (dev splits are too small).
   `probe_manifest.json` lists every row used; exclude those rows from any

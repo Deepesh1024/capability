@@ -1,4 +1,4 @@
-# Reviewer checks (KQDt #2): is response strength just one per-expert scale factor?
+# Reviewer-requested checks: is response strength just one per-expert scale factor?
 
 ## 1. Spectrum of the experts x categories response-strength matrix
 

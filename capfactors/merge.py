@@ -1,6 +1,6 @@
 """Per-axis merge damage: which capability categories does merging two experts hurt?
 
-Merge operator = the one behind the Experiments-V3 Oracle KL (exp1 run_oracle_pair):
+Merge operator = the one behind the the earlier experiment repository Oracle KL (exp1 run_oracle_pair):
 in ONE layer, both expert slots i and j are overwritten with 0.5 * (W_i + W_j)
 (computed in the model dtype); the router is left unchanged. Weights are
 restored exactly afterwards.

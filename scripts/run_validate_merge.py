@@ -11,6 +11,7 @@ Example:
       --profiles results/<run>/profiles_L15.npz --oracle-layer last
 """
 
+import os
 import argparse
 import json
 import sys
@@ -27,7 +28,7 @@ from capfactors.validate import (  # noqa: E402
     ORACLE_LAYER_INDEX, ablation_predictors, factor_distances, load_oracle_matrix, pool_halves,
 )
 
-DEFAULT_EXP = Path.home() / "Desktop" / "CARE-MoE" / "Experiments-V3"
+DEFAULT_EXP = Path(os.environ.get("EXTERNAL_EXPERIMENTS", "external_experiments"))
 ROUTING = {"usage_sum", "share_sum"}
 
 

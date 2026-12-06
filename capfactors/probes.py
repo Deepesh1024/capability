@@ -1,7 +1,6 @@
 """Probe set: fixed, seeded, recorded samples for each capability axis.
 
-The axes follow the audited CARE-COM probe definition (ICLR 2027 submission,
-Appendix B, Table 5): nine MMLU subject groups plus ARC-Challenge.
+The axes are nine MMLU subject groups plus ARC-Challenge.
 
 Every sampled row is written to the manifest (dataset, config, split, row
 index), so the exact probe set can be rebuilt and so these items can be

@@ -13,7 +13,7 @@ before the rewrite used the old IDs below.
 | 40ae32c | 5e84091 | 2026-11-23 22:50 +0530 | Merge remote-tracking branch 'origin/main' |
 | e063255 | b549601 | 2026-11-23 22:49 +0530 | Merge fix/scale-normalization: scale-consistent pruning analysis, reviewer checks and addendum |
 | df72869 | ac8d402 | 2026-11-23 22:49 +0530 | Add exploratory addendum: scale-consistent pruning results and reviewer checks |
-| 223dd53 | eaf4730 | 2026-11-23 22:25 +0530 | Merge pull request #1 from Deepesh1024/fix/scale-normalization |
+| 223dd53 | eaf4730 | 2026-11-23 22:25 +0530 | Merge pull request #1 from fix/scale-normalization |
 | 509e48a | f694a7d | 2026-11-23 22:24 +0530 | Add scale-consistent profile analysis and reviewer checks |
 | 9656d4c | f29327d | 2026-11-23 22:02 +0530 | Report pre-registered pruning-fingerprint results |
 | 3d6f1c8 | ea0297f | 2026-11-23 21:16 +0530 | Pre-register pruning-fingerprint test; add output-averaging merge |

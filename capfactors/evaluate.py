@@ -79,7 +79,7 @@ def answer_correct(model, tokenizer, texts, batch_size, device, max_len=256):
 
 # ----------------------------------------------------------------------------- perplexity
 def chunk_tokens(tokens: torch.Tensor, seq_len: int = 512, n_chunks: int = 128) -> list[torch.Tensor]:
-    """Contiguous non-overlapping chunks, exactly as CARE-COM's WikiText-2 protocol
+    """Contiguous non-overlapping chunks, exactly as a standard WikiText-2 protocol
     (benchmark/OLMoE-1B-7B/core/evaluate.py: range(0, min(len - seq_len, n * seq_len), seq_len))."""
     return [tokens[i:i + seq_len] for i in range(0, min(len(tokens) - seq_len, n_chunks * seq_len), seq_len)]
 

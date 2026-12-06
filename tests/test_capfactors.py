@@ -3,6 +3,7 @@
 Run:  python -m pytest -q tests
 """
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -199,7 +200,7 @@ def test_evaluate_recovers_perfect_predictor():
 
 
 def _fake_experiments_dir(tmp_path, T):
-    """Minimal Experiments-V3 layout: an 8x8 Oracle matrix and exp1 WikiText usage."""
+    """Minimal the earlier experiment repository layout: an 8x8 Oracle matrix and exp1 WikiText usage."""
     import json
     import pandas as pd
     exp = tmp_path / "exp"
@@ -426,10 +427,10 @@ def test_validate_merge_cli_end_to_end(tmp_path):
     assert (tmp_path / "merge_L1_analysis.md").exists()
 
 
-EXP = Path.home() / "Desktop" / "CARE-MoE" / "Experiments-V3"
+EXP = Path(os.environ.get("EXTERNAL_EXPERIMENTS", "external_experiments"))
 
 
-@pytest.mark.skipif(not (EXP / "results" / "exp3b").exists(), reason="Experiments-V3 not present")
+@pytest.mark.skipif(not (EXP / "results" / "exp3b").exists(), reason="the earlier experiment repository not present")
 def test_real_oracle_matrix_reads():
     M = load_oracle_matrix(EXP, "middle")
     assert M.shape == (64, 64) and np.allclose(np.diag(M), 0)

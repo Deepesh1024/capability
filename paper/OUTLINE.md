@@ -115,7 +115,7 @@ test a per-category profile, after removing routing. Theirs is a null about magn
 categories. They do not test incremental information beyond routing.
 
 ## Not in this paper
-Merging and CARE-COM (under review at ICLR; CPAL bars substantially similar submissions), mixed-precision
+Merging (related work under review elsewhere; CPAL bars substantially similar submissions), mixed-precision
 quantization (one simulated model; uniform 8-bit wins).
 
 ## Days left
@@ -128,4 +128,4 @@ quantization (one simulated model; uniform 8-bit wins).
 - [ ] Reviewer registered or exemption claimed (missing this can mean a desk rejection).
 - [ ] Anonymous code link; no names, no GitHub username in the PDF or supplement.
 - [ ] AI use: disclose important, original or non-standard use. Write the text yourself.
-- [ ] CARE-COM (under review at ICLR) overlap checked against the actual submitted PDF.
+- [ ] Overlap with the related submission under review checked against its PDF.

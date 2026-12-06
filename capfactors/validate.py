@@ -1,6 +1,6 @@
 """Turn factors into pairwise distances and test them against merge damage.
 
-Rules this module enforces (from the Experiments-V3 audit):
+Rules this module enforces (from the the earlier experiment repository audit):
   * The target (Oracle merge KL) is never used to build a predictor.
   * Every factor is reported both raw and after controlling for usage
     (partial Spearman), because usage alone already predicts merge damage.
@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 from scipy.stats import rankdata, spearmanr
 
-ORACLE_LAYER_INDEX = {"first": 0, "middle": 8, "last": 15}  # Experiments-V3 exp1 mapping for OLMoE (16 layers)
+ORACLE_LAYER_INDEX = {"first": 0, "middle": 8, "last": 15}  # the earlier experiment repository exp1 mapping for OLMoE (16 layers)
 
 
 # ---------------------------------------------------------------- distances
@@ -172,7 +172,7 @@ def split_half_reliability(D0: np.ndarray, D1: np.ndarray, units=None) -> float:
 
 # ---------------------------------------------------------------- targets
 def load_oracle_matrix(experiments_dir: Path, layer_name: str) -> np.ndarray:
-    """Read Experiments-V3 results/exp3b/oracle_distance_matrix_<layer>.csv (read-only)."""
+    """Read the earlier experiment repository results/exp3b/oracle_distance_matrix_<layer>.csv (read-only)."""
     import pandas as pd
     path = Path(experiments_dir) / "results" / "exp3b" / f"oracle_distance_matrix_{layer_name}.csv"
     M = pd.read_csv(path).to_numpy(dtype=float)
@@ -186,7 +186,7 @@ def load_oracle_matrix(experiments_dir: Path, layer_name: str) -> np.ndarray:
 def load_wikitext_usage(experiments_dir: Path, layer_name: str, seq_len: int = 512) -> np.ndarray:
     """Per-expert routing frequency on the WikiText-2 calibration text the Oracle KL was measured on.
 
-    Read from Experiments-V3 results/exp1/output.json (expert_specialization[<layer>_S<seq_len>]).
+    Read from the earlier experiment repository results/exp1/output.json (expert_specialization[<layer>_S<seq_len>]).
     This is the usage control that matches the Oracle target's text; probe usage does not.
     """
     import json

@@ -3,7 +3,7 @@
 Calibration text sets the compression plan; evaluation text measures it. They always come from different
 splits or different datasets:
   calibration  math: GSM8K train          code: CodeParrot (clean, valid) Python files   general: WikiText-2 train
-  evaluation   math: GSM8K test, MATH test   code: MBPP test, HumanEval   general: WikiText-2 test (CARE-COM chunks)
+  evaluation   math: GSM8K test, MATH test   code: MBPP test, HumanEval   general: WikiText-2 test (standard chunks)
 Every sampled row is recorded (dataset, config, split, row) in a manifest.
 """
 

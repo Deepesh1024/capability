@@ -5,7 +5,7 @@
 2. Plans: the pre-registered rule turns the statistics into bits per expert for every condition, for the
    targets math and code. The plans are written to the run folder BEFORE any evaluation.
 3. Evaluation: for every condition, KL to the original and token NLL per item on GSM8K test, MATH test,
-   MBPP test, HumanEval and WikiText-2 test (CARE-COM chunks).
+   MBPP test, HumanEval and WikiText-2 test (standard chunks).
 Checks that stop the run: the local substitution check in calibration, the untouched copy matches the
 original, every pruning hook fires.
 

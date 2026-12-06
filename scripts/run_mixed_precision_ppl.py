@@ -1,7 +1,7 @@
 """Perplexity for every condition of the mixed-precision run (descriptive; not in PREREG_MIXED_PRECISION.md).
 
 Same plans, quantiser, pruning and questions as scripts/run_mixed_precision.py. Adds:
-  WikiText-2 test perplexity with CARE-COM's protocol (128 non-overlapping chunks of 512 tokens);
+  WikiText-2 test perplexity with a standard protocol (128 non-overlapping chunks of 512 tokens);
   perplexity on the fingerprint questions, per category (from summed token NLL);
 and recomputes mean KL per question, which must match the pre-registered run.
 Checks (stop on failure): the untouched copy matches the original (KL and perplexity), every pruning

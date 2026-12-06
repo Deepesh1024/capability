@@ -1,4 +1,4 @@
-"""Test every factor against Oracle merge KL (from Experiments-V3, read-only).
+"""Test every factor against Oracle merge KL (from the earlier experiment repository, read-only).
 
 Reports, per factor: split-half reliability, Spearman with merge damage (expert
 bootstrap CI), each usage control's own Spearman, and the partial Spearman given
@@ -14,6 +14,7 @@ Example:
       --ablation results/<run>/ablation_L8.npz --oracle-layer middle
 """
 
+import os
 import argparse
 import json
 import sys
@@ -27,7 +28,7 @@ from capfactors.validate import (  # noqa: E402
     load_oracle_matrix, load_wikitext_usage, pool_halves, split_half_reliability, usage_matrix,
 )
 
-DEFAULT_EXP = Path.home() / "Desktop" / "CARE-MoE" / "Experiments-V3"
+DEFAULT_EXP = Path(os.environ.get("EXTERNAL_EXPERIMENTS", "external_experiments"))
 
 
 def fmt_ci(ci):
